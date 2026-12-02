@@ -4,7 +4,7 @@
     <h1 v-if="exercise.title">{{ exercise.title }}</h1>
     <!-- eslint-disable-next-line vue/no-v-html -- build-rendered, html:false Markdown -->
     <div class="md" v-html="exercise.markdown" />
-    <CodeCard v-if="exercise.code" :code="exercise.code.rust" />
+    <CodeCard v-if="exercise.code" :code="exercise.code.source" />
     <MemoryDiagram v-if="exercise.diagram" :diagram="exercise.diagram" />
   </article>
 </template>

@@ -9,7 +9,7 @@
       </select>
     </label>
     <template v-if="level">
-      <CodeCard v-if="level.program" :code="level.program.rust" line-numbers caption="Program" />
+      <CodeCard v-if="level.program" :code="level.program.source" line-numbers caption="Program" />
       <section v-for="lesson in level.lessons" :key="lesson.id" class="stack">
         <h2>{{ lesson.id }} ({{ lesson.exercises.length }} exercises)</h2>
         <article v-for="ex in lesson.exercises" :key="ex.id" class="card stack">

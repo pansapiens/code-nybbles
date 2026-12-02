@@ -51,7 +51,7 @@ function permutations<T>(xs: T[]): T[][] {
 }
 
 export function fillSolution(ex: Ex<'fill-tokens'>): string {
-  return ex.code.rust.replace(BLANK, (_, n: string) => ex.blanks[n]?.answer[0] ?? '')
+  return ex.code.source.replace(BLANK, (_, n: string) => ex.blanks[n]?.answer[0] ?? '')
 }
 
 const graders: { [T in ExerciseType]: Grader<T> } = {
@@ -89,7 +89,7 @@ const graders: { [T in ExerciseType]: Grader<T> } = {
   },
   'spot-bug': {
     grade: (ex, r) => verdict(r === ex.answer),
-    solution: (ex) => ({ code: `${ex.answer}: ${ex.code.rust.split('\n')[ex.answer - 1]?.trim()}` }),
+    solution: (ex) => ({ code: `${ex.answer}: ${ex.code.source.split('\n')[ex.answer - 1]?.trim()}` }),
   },
   'fill-tokens': {
     grade(ex, r) {

@@ -1,7 +1,7 @@
-# rust-verify
+# Rust language adapter
 
 Verification of every Rust snippet in `topics/rust/` against a pinned `rustc` (see `rust-toolchain.toml`).
-The driver lives in [`../content-build/verify.ts`](../content-build/verify.ts) and runs `rustc` from
+The driver lives in [`adapter.ts`](adapter.ts) (shared cache and checks in [`../../content-build/verify.ts`](../../content-build/verify.ts)) and runs `rustc` from
 inside this directory so rustup picks up the pinned toolchain.
 
 - `cases/<hash>/main.rs`: generated sources (gitignored)

@@ -28,7 +28,7 @@ import type { Ex } from './grade'
 
 const props = defineProps<{ exercise: Ex<'spot-bug'>; checked: boolean }>()
 const response = defineModel<number>('response')
-const lines = computed(() => props.exercise.code.rust.replace(/\n$/, '').split('\n'))
+const lines = computed(() => props.exercise.code.source.replace(/\n$/, '').split('\n'))
 
 function state(n: number) {
   if (!props.checked) return { selected: response.value === n }

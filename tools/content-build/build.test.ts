@@ -1,19 +1,22 @@
-// Run: node --test (set RUST_VERIFY_LINKER if the PATH `cc` can't link Rust, see ../rust-verify/README.md)
+// Run: node --test (set RUST_VERIFY_LINKER if the PATH `cc` can't link Rust, see ../languages/rust/README.md)
 import assert from 'node:assert/strict'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { stringify } from 'yaml'
-import { buildContent, primaryErrorLine, roteCodes, shownErrorLine } from './build.ts'
+import { shownErrorLine } from './adapter.ts'
+import { buildContent, roteCodes } from './build.ts'
+import rust from '../languages/rust/adapter.ts'
 
-/** Write a one-level course to a temp dir; `exercises` replace the default valid one. */
-function fixture(exercises: unknown[]): string {
+/** Write a one-level course to a temp dir; `exercises` replace the default valid one. `language: null` drops the adapter. */
+function fixture(exercises: unknown[], language: unknown = { adapter: 'rust', options: { edition: '2024' } }): string {
   const root = mkdtempSync(join(tmpdir(), 'cn-content-'))
   const unit = join(root, 'sections', 's1', 'u1')
   mkdirSync(unit, { recursive: true })
   const w = (p: string, v: unknown) => writeFileSync(join(root, p), stringify(v))
-  w('course.yaml', { id: 'rust', title: 'Rust', mascot: 'ferris', edition: '2024', sections: ['s1'] })
+  w('course.yaml', { id: 'rust', title: 'Rust', mascot: 'ferris', sections: ['s1'] })
+  if (language) w('topic.yaml', { language })
   w('concepts.yaml', [{ id: 'intro.main', title: 'main' }])
   w('sections/s1/section.yaml', { id: 's1', title: 'S1', description: 'd', colour: 'purple', units: ['u1'] })
   w('sections/s1/u1/unit.yaml', { id: 's1.u1', title: 'U1', description: 'd', path: [{ level: 'level' }] })
@@ -252,9 +255,9 @@ test('a spot-bug answer must be the line the compiler points at, unless compiler
 })
 
 test('primary error line is the first span, shifted back out of a generated main', () => {
-  assert.equal(primaryErrorLine('error[E0423]: x\n --> main.rs:3:5\n  |\n'), 3)
-  assert.equal(shownErrorLine(2, 'println("hi");\n', 'auto', undefined, 'compile-fail'), 1)
-  assert.equal(shownErrorLine(3, 'fn main() {\n    println("hi");\n}\n', 'none'), 3)
+  assert.equal(rust.errorLine!('error[E0423]: x\n --> main.rs:3:5\n  |\n'), 3)
+  assert.equal(shownErrorLine(rust, 2, 'println("hi");\n', { wrap: 'auto', mode: 'compile-fail' }), 1)
+  assert.equal(shownErrorLine(rust, 3, 'fn main() {\n    println("hi");\n}\n', { wrap: 'none' }), 3)
 })
 
 test('--partial writes units with no errors and skips the rest', async () => {
@@ -294,9 +297,27 @@ test('--partial writes units with no errors and skips the rest', async () => {
 
 test('questions that hinge on an error code are found; codes shown beside a message are fine', () => {
   const mcq = (texts: string[]) => ({ type: 'mcq', prompt: 'Which error? E0382 is shown above', options: texts.map((text, i) => ({ id: `${i}`, text })) })
-  assert.deepEqual(roteCodes(mcq(['E0382: borrow of moved value', 'E0499: cannot borrow twice']) as never), [])
-  assert.deepEqual(roteCodes(mcq(["It doesn't compile: E0499", "It doesn't compile: E0502"]) as never), ['options differ only by error code'])
-  assert.deepEqual(roteCodes({ type: 'match-pairs', pairs: [['E0382', 'used after a move']] } as never), ['match-pairs names an error code'])
-  assert.deepEqual(roteCodes({ type: 'true-false', prompt: 'E0499 means two `&mut` at once.' } as never), ['true-false prompt names an error code'])
-  assert.deepEqual(roteCodes({ type: 'true-false', prompt: '`error[E0499]: cannot borrow` means two `&mut` at once.' } as never), [])
+  assert.deepEqual(roteCodes(mcq(['E0382: borrow of moved value', 'E0499: cannot borrow twice']) as never, rust.errorCode!), [])
+  assert.deepEqual(roteCodes(mcq(["It doesn't compile: E0499", "It doesn't compile: E0502"]) as never, rust.errorCode!), ['options differ only by error code'])
+  assert.deepEqual(roteCodes({ type: 'match-pairs', pairs: [['E0382', 'used after a move']] } as never, rust.errorCode!), ['match-pairs names an error code'])
+  assert.deepEqual(roteCodes({ type: 'true-false', prompt: 'E0499 means two `&mut` at once.' } as never, rust.errorCode!), ['true-false prompt names an error code'])
+  assert.deepEqual(roteCodes({ type: 'true-false', prompt: '`error[E0499]: cannot borrow` means two `&mut` at once.' } as never, rust.errorCode!), [])
+})
+
+test('a topic without a language adapter rejects code-only exercises and verified code', async () => {
+  const spotBug = { type: 'spot-bug', id: 's', prompt: 'p', code: { rust: 'x\n', verify: 'none', verifyReason: 'r' }, answer: 1, explanation: 'e', concepts: ['intro.main'] }
+  const r = await buildContent({ contentDir: fixture([spotBug, { ...predict('a'), id: 'p2' }], null) })
+  const msgs = r.issues.errors.map((i) => i.message).join('\n')
+  assert.match(msgs, /spot-bug needs a topic with a language adapter/)
+  assert.match(msgs, /`verify: run` needs a topic with a language adapter/)
+  const mcq = { type: 'mcq', id: 'm', prompt: 'p', options: [{ id: 'a', text: 'a' }, { id: 'b', text: 'b' }], answer: 'a', explanation: 'e', concepts: ['intro.main'] }
+  assert.equal((await buildContent({ contentDir: fixture([mcq], null) })).issues.errors.length, 0)
+})
+
+test('code is authored under its language key and must match the topic language', async () => {
+  const r = await buildContent({ contentDir: fixture([predict('a')]) })
+  const ex = r.sections[0]!.units[0]!.levels['s1.u1.level']!.lessons[0]!.exercises[0]! as { code: { lang: string; source: string } }
+  assert.deepEqual([ex.code.lang, ex.code.source], ['rust', 'println!("hi");'])
+  const bash = { ...predict('a'), code: { bash: 'echo hi', verify: 'run' } }
+  assert.match(await errors([bash]), /code is `bash:` but this topic's language is rust/)
 })

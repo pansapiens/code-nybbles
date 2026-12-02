@@ -220,7 +220,7 @@ watch(run, (r) => {
   const lines = reveals.get(ref)
   if (lines !== undefined) revealed.value = Math.max(revealed.value, lines)
 })
-const visibleProgram = computed(() => program.value?.rust.split('\n').slice(0, revealed.value).join('\n') ?? '')
+const visibleProgram = computed(() => program.value?.source.split('\n').slice(0, revealed.value).join('\n') ?? '')
 const explanation = computed(() => (exercise.value && 'explanation' in exercise.value ? exercise.value.explanation : undefined))
 const hintHtml = computed(() => (exercise.value && 'hint' in exercise.value ? exercise.value.hint : undefined))
 const shownSolution = computed(() => (exercise.value ? solution(exercise.value as never) : {}))

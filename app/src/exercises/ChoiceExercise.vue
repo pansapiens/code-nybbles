@@ -3,7 +3,7 @@
     <p v-if="exercise.type === 'true-false'" class="eyebrow">True or false?</p>
     <!-- eslint-disable-next-line vue/no-v-html -- build-rendered, html:false Markdown -->
     <h1 class="md" v-html="exercise.prompt" />
-    <CodeCard v-if="exercise.code" :code="exercise.code.rust" :line-numbers="exercise.type === 'decode-error'" />
+    <CodeCard v-if="exercise.code" :code="exercise.code.source" :line-numbers="exercise.type === 'decode-error'" />
     <MemoryDiagram v-if="diagram" :diagram="diagram" />
     <pre v-if="compilerOutput" class="terminal" tabindex="0" aria-label="Compiler output">{{ compilerOutput }}</pre>
     <OptionList

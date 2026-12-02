@@ -39,7 +39,7 @@ const props = defineProps<{ exercise: Ex<'fill-tokens'>; checked: boolean; corre
 const response = defineModel<Responses['fill-tokens']>('response')
 
 const parts = computed(() =>
-  props.exercise.code.rust
+  props.exercise.code.source
     .replace(/\n$/, '')
     .split(BLANK)
     // split() with a capture group alternates text, blank key, text, ...

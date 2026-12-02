@@ -1,5 +1,5 @@
 /**
- * content-build: topics/<id>/*.yaml -> zod validation -> cross-checks -> rust-verify -> JSON bundles
+ * content-build: topics/<id>/*.yaml -> zod validation -> cross-checks -> language adapter -> JSON bundles
  * (plans/03 §4, plans/04 §3.1). Usage: node build.ts [--topic ID]... [--content DIR] [--out DIR] [--no-verify] [--strict]
  * With `--topic` (default: rust), each topic is built from topics/<id>/ into <out>/<id>/, and <out>/topics.json
  * lists them. With `--content`, that one directory is built straight into <out> (tests, fixtures).
@@ -18,6 +18,7 @@ import {
   Course,
   Level,
   Section,
+  Topic,
   Unit,
   type CompiledExercise,
   type CompiledLevel,
@@ -30,7 +31,18 @@ import {
   type Option,
   type TopicEntry,
 } from './schema.ts'
-import { verifyCases, type Case, type CaseResult } from './verify.ts'
+import { shownErrorLine, type Case, type CaseResult, type LanguageAdapter } from './adapter.ts'
+import { verifyCases } from './verify.ts'
+import rust from '../languages/rust/adapter.ts'
+
+/** Language adapters by id, as named in a topic's `language.adapter` (plans/04 §5.2). */
+export const ADAPTERS: Record<string, LanguageAdapter> = { rust }
+
+/** A topic's language: no adapter for non-code topics. */
+export interface Lang {
+  adapter?: LanguageAdapter
+  options: Record<string, unknown>
+}
 
 export interface Issue {
   level: 'error' | 'warning'
@@ -71,33 +83,6 @@ function load<S extends z.ZodType>(schema: S, file: string, issues: Issues, root
 
 // ---- Snippet extraction ----
 
-/** Verification source for a shown snippet: apply `wrap` and `hidden` (plans/03 §2.3). */
-export function caseSource(rust: string, wrap: 'auto' | 'none', hidden?: { before?: string; after?: string }, mode?: string) {
-  const wrapped =
-    wrap === 'auto' && mode !== 'test' && !/\bfn\s+main\s*\(/.test(rust) ? `fn main() {\n${rust}}\n` : rust
-  return (hidden?.before ?? '') + wrapped + (hidden?.after ?? '')
-}
-
-/** 1-based line of the first span in rustc's rendered diagnostic (` --> main.rs:3:5`). */
-export function primaryErrorLine(compilerOutput: string): number | undefined {
-  const m = /-->\s+\S+:(\d+):\d+/.exec(compilerOutput)
-  return m ? Number(m[1]) : undefined
-}
-
-/** That line, in the code the learner sees (drop `hidden.before` and a generated `fn main`). */
-export function shownErrorLine(
-  compiledLine: number,
-  rust: string,
-  wrap: 'auto' | 'none',
-  hidden?: { before?: string },
-  mode?: string,
-): number {
-  const full = caseSource(rust, wrap, hidden?.before ? { before: hidden.before } : undefined, mode)
-  const at = full.indexOf(rust)
-  const prefix = at > 0 ? full.slice(0, at) : ''
-  return compiledLine - (prefix ? prefix.split('\n').length - 1 : 0)
-}
-
 interface Snippet {
   case: Case
   /** Absent for a Code Read's program. */
@@ -127,20 +112,27 @@ export function wrongFills(ex: Extract<Exercise, { type: 'fill-tokens' }>): Reco
   return out
 }
 
-function snippetsFor(ex: CompiledExercise, gid: string, edition: string): Snippet[] {
+function snippetsFor(ex: CompiledExercise, gid: string, { adapter, options }: Lang): Snippet[] {
   const out: Snippet[] = []
+  if (!adapter) return out // checkExercise reports verified code in a topic without a language
   const code = 'code' in ex ? ex.code : undefined
   if (code && code.verify !== 'none') {
-    let rust = code.rust
+    let source = code.source
     if (ex.type === 'fill-tokens') {
-      rust = rust.replace(BLANK, (_, n: string) => ex.blanks[n]?.answer[0] ?? '')
+      source = source.replace(BLANK, (_, n: string) => ex.blanks[n]?.answer[0] ?? '')
       // A wrong response that still prints the expected output would be marked wrong for a working program.
       if (code.verify === 'run' && code.expectStdout !== undefined)
         for (const [i, fill] of wrongFills(ex).entries()) {
           const changed = Object.entries(fill).filter(([k, t]) => ex.blanks[k]!.answer[0] !== t)
           out.push({
             exercise: ex,
-            case: { id: `${gid}#fill${i}`, source: caseSource(code.rust.replace(BLANK, (_, n: string) => fill[n] ?? ''), code.wrap, code.hidden, 'run'), mode: 'run', edition, stdin: code.stdin },
+            case: {
+              id: `${gid}#fill${i}`,
+              source: adapter.prepare(code.source.replace(BLANK, (_, n: string) => fill[n] ?? ''), { wrap: code.wrap, hidden: code.hidden, mode: 'run' }),
+              mode: 'run',
+              options,
+              stdin: code.stdin,
+            },
             apply: () => {},
             probe: (r) =>
               r.outcome.compiled && r.outcome.exitCode === 0 && r.outcome.stdout === code.expectStdout
@@ -153,10 +145,12 @@ function snippetsFor(ex: CompiledExercise, gid: string, edition: string): Snippe
       exercise: ex,
       case: {
         id: gid,
-        source: caseSource(rust, code.wrap, code.hidden, code.verify),
+        source: adapter.prepare(source, { wrap: code.wrap, hidden: code.hidden, mode: code.verify }),
         mode: code.verify,
-        edition,
+        options,
         expectStdout: code.expectStdout,
+        expectStderr: code.expectStderr,
+        expectExitCode: code.expectExitCode,
         expectErrors: code.expectErrors,
         expectErrorMessage: code.expectErrorMessage,
         expectPanic: code.expectPanic,
@@ -180,8 +174,10 @@ function snippetsFor(ex: CompiledExercise, gid: string, edition: string): Snippe
       id,
       source: v.harness.replace('{{solution}}', solution),
       mode: v.mode as Case['mode'],
-      edition,
+      options,
       expectStdout: v.expectStdout,
+      expectStderr: v.expectStderr,
+      expectExitCode: v.expectExitCode,
       expectErrors: v.expectErrors,
       expectErrorMessage: v.expectErrorMessage,
       expectPanic: v.expectPanic,
@@ -220,13 +216,15 @@ function snippetsFor(ex: CompiledExercise, gid: string, edition: string): Snippe
 }
 
 /**
- * Guidebook ```rust blocks (plans/03 §4.3), with mdBook-style attributes: `ignore` skips, `compile_fail`
- * (optionally with an error code) must fail, `should_panic` must panic, `no_run` compiles only.
+ * Guidebook code blocks in the topic's language (plans/03 §4.3), with mdBook-style attributes: `ignore` skips,
+ * `compile_fail` (optionally with an error code) must fail, `should_panic` must panic, `no_run` compiles only.
  */
-export function guidebookCases(markdown: string, id: string, edition: string): Case[] {
+export function guidebookCases(markdown: string, id: string, { adapter, options }: Lang): Case[] {
+  if (!adapter) return []
+  const code = adapter.errorCode && new RegExp(`^${adapter.errorCode.source}$`)
   return md
     .parse(markdown, {})
-    .filter((t) => t.type === 'fence' && /^rust\b/.test(t.info))
+    .filter((t) => t.type === 'fence' && t.info.trim().split(/[\s,]+/)[0] === adapter.id)
     .flatMap((t, i) => {
       const attrs = t.info.trim().split(/[\s,]+/).slice(1)
       if (attrs.includes('ignore')) return []
@@ -234,10 +232,10 @@ export function guidebookCases(markdown: string, id: string, edition: string): C
       return [
         {
           id: `${id}#${i + 1}`,
-          source: caseSource(t.content, 'auto'),
+          source: adapter.prepare(t.content, { wrap: 'auto' }),
           mode: failing ? 'compile-fail' : attrs.includes('no_run') ? 'compile' : 'run',
-          edition,
-          expectErrors: failing ? attrs.filter((a) => /^E\d{4}$/.test(a)) : undefined,
+          options,
+          expectErrors: failing && code ? attrs.filter((a) => code.test(a)) : undefined,
           expectPanic: attrs.includes('should_panic') || undefined,
         } satisfies Case,
       ]
@@ -248,17 +246,18 @@ export function guidebookCases(markdown: string, id: string, edition: string): C
 function codeReadLevel(
   cr: CodeRead | undefined,
   where: string,
-  edition: string,
+  { adapter, options }: Lang,
   issues: Issues,
   snippets: { s: Snippet; where: string }[],
 ): CompiledLevel | undefined {
   if (!cr) return
+  if (!adapter) return void issues.error(where, 'a Code Read needs a topic with a language adapter')
   const { chunks, program, ...rest } = cr
-  const total = program.rust.replace(/\n$/, '').split('\n').length
+  const total = program.source.replace(/\n$/, '').split('\n').length
   const revealed = chunks.reduce((n, c) => n + c.lines, 0)
   if (revealed !== total) issues.error(where, `chunks reveal ${revealed} lines but the program has ${total}`)
   if (total > 25) issues.warn(where, `program has ${total} lines (Code Reads allow 25)`)
-  const wide = wideLines(program.rust)
+  const wide = wideLines(program.source)
   if (wide) issues.warn(where, `${wide} program line(s) wider than ${MAX_COLS} columns`)
   const level: CompiledLevel = { ...rest, program, reveals: [], lessons: [{ id: 'read', exercises: [] }] }
   let shown = 0
@@ -275,9 +274,9 @@ function codeReadLevel(
       s: {
         case: {
           id: `${cr.id}/program`,
-          source: caseSource(program.rust, program.wrap, program.hidden, program.verify),
+          source: adapter.prepare(program.source, { wrap: program.wrap, hidden: program.hidden, mode: program.verify }),
           mode: program.verify,
-          edition,
+          options,
           expectStdout: program.expectStdout,
           expectErrors: program.expectErrors,
           expectErrorMessage: program.expectErrorMessage,
@@ -304,11 +303,12 @@ const fence = (lang: string, text: string) => `\`\`\`${lang}\n${text.replace(/\n
 function buildLevel(
   b: Build | undefined,
   where: string,
-  edition: string,
+  { adapter, options }: Lang,
   issues: Issues,
   snippets: { s: Snippet; where: string }[],
 ): CompiledLevel | undefined {
   if (!b) return
+  if (!adapter) return void issues.error(where, 'a Build needs a topic with a language adapter')
   const { steps, ...rest } = b
   const ids = steps.map((s) => s.id)
   if (new Set(ids).size !== ids.length) issues.error(where, 'duplicate step ids')
@@ -317,20 +317,20 @@ function buildLevel(
     const at = `${where}: ${step.id}`
     const { file } = step
     if (file.verify !== 'run') issues.error(at, 'a step file must be `verify: run` so the end card can show its output')
-    const total = file.rust.replace(/\n$/, '').split('\n').length
+    const total = file.source.replace(/\n$/, '').split('\n').length
     if (total > 80) issues.warn(at, `file has ${total} lines (Builds allow 80)`)
-    const wide = wideLines(file.rust)
+    const wide = wideLines(file.source)
     if (wide) issues.warn(at, `${wide} file line(s) wider than ${MAX_COLS} columns`)
     if (step.exercises.length < 3 || step.exercises.length > 8)
       issues.warn(at, `${step.exercises.length} exercises (expected 3-8)`)
-    const prev = steps[i - 1]?.file.rust
+    const prev = steps[i - 1]?.file.source
     const intro: Exercise = {
       type: 'concept',
       id: 'step-goal',
       title: step.title,
-      markdown: step.goal.trim() + (prev ? `\n\nYour program so far:\n\n${fence('rust', prev)}` : ''),
+      markdown: step.goal.trim() + (prev ? `\n\nYour program so far:\n\n${fence(adapter.id, prev)}` : ''),
     }
-    const shown = `Your program now:\n\n${fence('rust', file.rust)}`
+    const shown = `Your program now:\n\n${fence(adapter.id, file.source)}`
     const outro: Extract<Exercise, { type: 'concept' }> = { type: 'concept', id: 'step-result', markdown: shown }
     level.lessons.push({ id: step.id, exercises: [intro, ...step.exercises, outro] })
     if (file.verify === 'run')
@@ -339,9 +339,9 @@ function buildLevel(
         s: {
           case: {
             id: `${b.id}/${step.id}/file`,
-            source: caseSource(file.rust, file.wrap, file.hidden, file.verify),
+            source: adapter.prepare(file.source, { wrap: file.wrap, hidden: file.hidden, mode: file.verify }),
             mode: file.verify,
-            edition,
+            options,
             expectStdout: file.expectStdout,
             expectErrors: file.expectErrors,
             expectErrorMessage: file.expectErrorMessage,
@@ -386,16 +386,18 @@ function checkOptions(where: string, options: Option[], answer: string, issues: 
  * Questions that hinge on knowing what an error code means. Codes may be shown (they're lookup keys for
  * `rustc --explain`), and "E0382: borrow of moved value" can be read, but a bare code can only be recalled: no bare
  * codes in pairs, tiles or true-false prompts, and no options that differ only by their code.
+ * `errorCode` is the language adapter's code pattern (Rust: `E\d{4}`).
  */
-export function roteCodes(ex: Exercise): string[] {
-  const has = (s: string) => /\bE\d{4}\b(?!\]?: \S)/.test(s)
+export function roteCodes(ex: Exercise, errorCode: RegExp): string[] {
+  const code = errorCode.source
+  const has = (s: string) => new RegExp(`\\b${code}\\b(?!\\]?: \\S)`).test(s)
   const out: string[] = []
   if (ex.type === 'match-pairs' && ex.pairs.flat().some(has)) out.push('match-pairs names an error code')
   if (('bank' in ex && ex.bank?.some(has)) || ('tiles' in ex && ex.tiles?.some(has))) out.push('a tile is an error code')
   if (ex.type === 'true-false' && has(ex.prompt)) out.push('true-false prompt names an error code')
   for (const opts of ['options' in ex ? ex.options : undefined, ex.type === 'compiles' ? ex.followUp?.options : undefined]) {
     const texts = (opts ?? []).flatMap((o) => (o.text ? [o.text] : []))
-    if (texts.some(has) && new Set(texts.map((t) => t.replace(/\bE\d{4}\b/g, '').trim())).size < texts.length)
+    if (texts.some(has) && new Set(texts.map((t) => t.replace(new RegExp(`\\b${code}\\b`, 'g'), '').trim())).size < texts.length)
       out.push('options differ only by error code')
   }
   return out
@@ -415,7 +417,11 @@ export function assemblable(tiles: string[], answer: string): boolean {
   return go(words(answer), new Set())
 }
 
-function checkExercise(ex: Exercise, where: string, concepts: Set<string>, issues: Issues) {
+/** Exercise types that only make sense with a language that compiles and reports errors (plans/04 §5.3). */
+const NEEDS_LANGUAGE = new Set<Exercise['type']>(['compiles', 'spot-bug', 'decode-error', 'predict-output'])
+
+function checkExercise(ex: Exercise, where: string, concepts: Set<string>, { adapter }: Lang, issues: Issues) {
+  if (NEEDS_LANGUAGE.has(ex.type) && !adapter) issues.error(where, `${ex.type} needs a topic with a language adapter`)
   for (const c of ('concepts' in ex ? ex.concepts : undefined) ?? [])
     if (!concepts.has(c)) issues.error(where, `unknown concept "${c}" (add it to concepts.yaml)`)
 
@@ -426,21 +432,33 @@ function checkExercise(ex: Exercise, where: string, concepts: Set<string>, issue
     if (words > 60) issues.warn(where, `concept card has ${words} words (aim for at most 60)`)
   }
 
-  for (const r of roteCodes(ex)) issues.warn(where, `${r}; test the message or the problem, not the code`)
+  if (adapter?.errorCode)
+    for (const r of roteCodes(ex, adapter.errorCode)) issues.warn(where, `${r}; test the message or the problem, not the code`)
 
   const code = 'code' in ex ? ex.code : undefined
+  const verifications = [
+    ...(code ? [{ ...code, at: where }] : []),
+    ...(ex.type === 'parsons' && ex.verify ? [{ ...ex.verify, verify: ex.verify.mode, at: `${where}.verify` }] : []),
+  ]
+  for (const v of verifications) {
+    if (v.verify === 'none') continue
+    if (!adapter) issues.error(v.at, `\`verify: ${v.verify}\` needs a topic with a language adapter`)
+    else if (!adapter.modes.includes(v.verify)) issues.error(v.at, `${adapter.id} has no \`verify: ${v.verify}\``)
+    const bad = (v.expectErrors ?? []).filter((e) => !adapter?.errorCode || !new RegExp(`^${adapter.errorCode.source}$`).test(e))
+    if (bad.length) issues.error(v.at, `${bad.join(', ')} ${adapter?.errorCode ? `isn't an error code like ${adapter.errorCode.source}` : `can't be checked: ${adapter?.id ?? 'this topic'} has no error codes`}`)
+  }
+  if (code && adapter && code.lang !== adapter.id) issues.error(where, `code is \`${code.lang}:\` but this topic's language is ${adapter.id}`)
   // Registered error codes are concepts, so review can track them.
   for (const e of code?.expectErrors ?? [])
     if (concepts.has(`err.${e}`) && !('concepts' in ex && ex.concepts?.includes(`err.${e}`)))
       issues.warn(where, `expects ${e}; add err.${e} to concepts`)
   if (code) {
     // Fill-tokens lines are measured with the answers in place of the `___N___` markers.
-    const shown = ex.type === 'fill-tokens' ? code.rust.replace(BLANK, (_, n: string) => ex.blanks[n]?.answer[0] ?? '') : code.rust
+    const shown = ex.type === 'fill-tokens' ? code.source.replace(BLANK, (_, n: string) => ex.blanks[n]?.answer[0] ?? '') : code.source
     const lines = shown.replace(/\n$/, '').split('\n')
     if (lines.length > MAX_LINES) issues.warn(where, `${lines.length} code lines (> ${MAX_LINES})`)
-    // A top-level `fn` without `main` (say `fn Main`) gets wrapped in a second main, which changes the result.
-    if (code.wrap === 'auto' && /^fn\s/m.test(shown) && !/\bfn\s+main\s*\(/.test(shown))
-      issues.warn(where, 'top-level `fn` without `main` under `wrap: auto`; set `wrap: none` if this is a whole program')
+    const lint = adapter?.lint?.(shown, { wrap: code.wrap, mode: code.verify })
+    if (lint) issues.warn(where, lint)
     const wide = lines.filter((l) => l.length > MAX_COLS).length
     if (wide) issues.warn(where, `${wide} code line(s) wider than ${MAX_COLS} columns`)
   }
@@ -453,7 +471,7 @@ function checkExercise(ex: Exercise, where: string, concepts: Set<string>, issue
       if (ex.type === 'decode-error' && ex.code.verify !== 'compile-fail')
         issues.error(where, 'decode-error code must be `verify: compile-fail`')
       // The compiler output quotes line numbers of the verified source; they must match the shown code.
-      if (ex.type === 'decode-error' && (ex.code.hidden?.before || caseSource(ex.code.rust, ex.code.wrap) !== ex.code.rust))
+      if (ex.type === 'decode-error' && (ex.code.hidden?.before || (adapter && adapter.prepare(ex.code.source, { wrap: ex.code.wrap }) !== ex.code.source)))
         issues.warn(where, 'decode-error code is wrapped or has hidden.before, so error line numbers won\'t match')
       break
     case 'predict-output':
@@ -470,7 +488,7 @@ function checkExercise(ex: Exercise, where: string, concepts: Set<string>, issue
       break
     }
     case 'fill-tokens': {
-      const markers = [...ex.code.rust.matchAll(BLANK)].map((m) => m[1]!)
+      const markers = [...ex.code.source.matchAll(BLANK)].map((m) => m[1]!)
       const keys = Object.keys(ex.blanks)
       for (const m of markers) if (!keys.includes(m)) issues.error(where, `blank ___${m}___ has no entry in blanks`)
       for (const k of keys) if (!markers.includes(k)) issues.error(where, `blanks.${k} has no ___${k}___ marker`)
@@ -498,7 +516,8 @@ function checkExercise(ex: Exercise, where: string, concepts: Set<string>, issue
       break
     }
     case 'spot-bug': {
-      const n = ex.code.rust.replace(/\n$/, '').split('\n').length
+      if (!adapter) issues.error(where, 'spot-bug needs a topic with a language adapter')
+      const n = ex.code.source.replace(/\n$/, '').split('\n').length
       if (ex.answer > n) issues.error(where, `answer line ${ex.answer} > ${n} lines`)
       if (ex.compilerLine !== undefined && ex.compilerLine > n)
         issues.error(where, `compilerLine ${ex.compilerLine} > ${n} lines`)
@@ -515,7 +534,7 @@ function checkExercise(ex: Exercise, where: string, concepts: Set<string>, issue
 }
 
 /** After verification: answers that depend on real program output or the compiler's caret. */
-function checkAgainstOutcome(ex: Exercise, r: CaseResult, where: string, issues: Issues) {
+function checkAgainstOutcome(ex: Exercise, r: CaseResult, where: string, adapter: LanguageAdapter, issues: Issues) {
   if (ex.type === 'predict-output' && r.outcome.stdout !== undefined) {
     const actual = norm(r.outcome.stdout)
     const expected = ex.options ? (ex.options.find((o) => o.id === ex.answer)?.text ?? '') : ex.answer
@@ -523,9 +542,9 @@ function checkAgainstOutcome(ex: Exercise, r: CaseResult, where: string, issues:
       issues.error(where, `answer ${JSON.stringify(expected)} differs from the real output ${JSON.stringify(actual)}`)
   }
   if (ex.type !== 'spot-bug' || ex.code.verify !== 'compile-fail') return
-  const compiled = primaryErrorLine(r.outcome.compilerOutput)
+  const compiled = adapter.errorLine?.(r.outcome.compilerOutput)
   if (compiled === undefined) return
-  const shown = shownErrorLine(compiled, ex.code.rust, ex.code.wrap, ex.code.hidden, ex.code.verify)
+  const shown = shownErrorLine(adapter, compiled, ex.code.source, { wrap: ex.code.wrap, hidden: ex.code.hidden, mode: ex.code.verify })
   const claimed = ex.compilerLine ?? ex.answer
   if (shown === claimed) return
   issues.error(
@@ -625,6 +644,14 @@ export async function buildContent(opts: BuildOptions): Promise<BuildResult> {
   const issues = new Issues()
   const stats = { exercises: 0, snippets: 0, compiled: 0 }
   const course = load(Course, join(root, 'course.yaml'), issues, root)
+  // topic.yaml is optional: without it the topic has no language (plans/04 §4).
+  const topic = existsSync(join(root, 'topic.yaml')) ? load(Topic, join(root, 'topic.yaml'), issues, root) : {}
+  const lang: Lang = { adapter: undefined, options: topic?.language?.options ?? {} }
+  if (topic?.language) {
+    lang.adapter = ADAPTERS[topic.language.adapter]
+    if (!lang.adapter)
+      issues.error('topic.yaml', `unknown language adapter "${topic.language.adapter}" (known: ${Object.keys(ADAPTERS).join(', ')})`)
+  }
   const conceptList = load(Concepts, join(root, 'concepts.yaml'), issues, root) ?? []
   const concepts = new Set(conceptList.map((c) => c.id))
   if (concepts.size !== conceptList.length) issues.error('concepts.yaml', 'duplicate concept ids')
@@ -664,9 +691,9 @@ export async function buildContent(opts: BuildOptions): Promise<BuildResult> {
         const lwhere = relative(root, lfile)
         const level =
           kind === 'code-read'
-            ? codeReadLevel(load(CodeRead, lfile, issues, root), lwhere, course.edition, issues, snippets)
+            ? codeReadLevel(load(CodeRead, lfile, issues, root), lwhere, lang, issues, snippets)
             : kind === 'build'
-              ? buildLevel(load(Build, lfile, issues, root), lwhere, course.edition, issues, snippets)
+              ? buildLevel(load(Build, lfile, issues, root), lwhere, lang, issues, snippets)
               : (load(Level, lfile, issues, root) as CompiledLevel | undefined)
         if (!level) continue
         if (levelIds.has(level.id)) issues.error(lwhere, `duplicate level id "${level.id}"`)
@@ -696,11 +723,11 @@ export async function buildContent(opts: BuildOptions): Promise<BuildResult> {
             const where = `${lwhere}: ${lesson.id}/${ex.id}`
             if (exIds.has(ex.id)) issues.error(where, 'duplicate exercise id in lesson')
             exIds.add(ex.id)
-            checkExercise(ex, where, concepts, issues)
+            checkExercise(ex, where, concepts, lang, issues)
             for (const c of ('concepts' in ex ? ex.concepts : undefined) ?? [])
               if (concepts.has(c) && !taught.has(c))
                 issues.warn(where, `tests "${c}" before any level introduces it (add it to a level's concepts:)`)
-            for (const s of snippetsFor(ex, gid, course.edition)) snippets.push({ s, where })
+            for (const s of snippetsFor(ex, gid, lang)) snippets.push({ s, where })
           }
         }
       }
@@ -713,8 +740,8 @@ export async function buildContent(opts: BuildOptions): Promise<BuildResult> {
           const text = readFileSync(g, 'utf8')
           guidebook = block(text)
           const gwhere = relative(root, g)
-          for (const [i, c] of guidebookCases(text, `${unit.id}/guidebook`, course.edition).entries())
-            snippets.push({ where: `${gwhere}: rust block ${i + 1}`, s: { case: c, apply: () => {} } })
+          for (const [i, c] of guidebookCases(text, `${unit.id}/guidebook`, lang).entries())
+            snippets.push({ where: `${gwhere}: ${lang.adapter!.id} block ${i + 1}`, s: { case: c, apply: () => {} } })
         } else issues.error(uwhere, `guidebook ${unit.guidebook} not found`)
       }
       const { path: _path, guidebook: _g, ...rest } = unit
@@ -725,8 +752,9 @@ export async function buildContent(opts: BuildOptions): Promise<BuildResult> {
   }
 
   stats.snippets = snippets.length
-  if (opts.verify !== false && snippets.length) {
-    const { results, compiled } = await verifyCases(snippets.map((x) => x.s.case))
+  const { adapter } = lang
+  if (opts.verify !== false && snippets.length && adapter) {
+    const { results, compiled } = await verifyCases(adapter, snippets.map((x) => x.s.case))
     stats.compiled = compiled
     results.forEach((r, i) => {
       const { s, where } = snippets[i]!
@@ -736,10 +764,10 @@ export async function buildContent(opts: BuildOptions): Promise<BuildResult> {
         return
       }
       const w = r.id.includes('#') ? `${where} (${r.id.split('#')[1]})` : where
-      for (const p of r.problems) issues.error(w, `rust-verify: ${p}`)
+      for (const p of r.problems) issues.error(w, `${adapter.id}: ${p}`)
       if (!r.problems.length) {
         s.apply(r)
-        if (s.exercise) checkAgainstOutcome(s.exercise, r, w, issues)
+        if (s.exercise) checkAgainstOutcome(s.exercise, r, w, adapter, issues)
       }
     })
   }

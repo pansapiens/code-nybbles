@@ -1,0 +1,4 @@
+# Topic config (plans/04 §4). Branding and UI strings come in Phase 3.
+language:
+  adapter: rust
+  options: { edition: '2024' }

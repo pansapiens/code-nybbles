@@ -66,7 +66,7 @@ describe('planPractice', () => {
             levels: {
               'u.read': {
                 id: 'u.read',
-                program: { rust: 'fn main() {}\n' },
+                program: { lang: 'rust', source: 'fn main() {}\n' },
                 reveals: [1, 1, 2],
                 lessons: [
                   {
@@ -88,7 +88,7 @@ describe('planPractice', () => {
     expect(exercisePool(sections).map((i) => i.ref)).toEqual(['u.lv/l1/q'])
     const withReads = exercisePool(sections, true)
     expect(withReads.map((i) => i.ref)).toEqual(['u.read/read/q1', 'u.read/read/q2', 'u.lv/l1/q'])
-    expect(withReads[0]).toMatchObject({ program: { rust: 'fn main() {}\n' }, reveal: 1 })
+    expect(withReads[0]).toMatchObject({ program: { lang: 'rust', source: 'fn main() {}\n' }, reveal: 1 })
     expect(withReads[1]).toMatchObject({ reveal: 2 })
     expect(withReads[1]!.program).toBe(withReads[0]!.program)
     const p = initialProgress()

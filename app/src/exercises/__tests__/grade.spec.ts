@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { type Ex, grade, solution } from '../grade'
 
-const code = (rust: string) => ({ rust, verify: 'run', wrap: 'auto' })
+const code = (source: string) => ({ lang: 'rust', source, verify: 'run', wrap: 'auto' })
 
 describe('graders', () => {
   it('fill-tokens accepts alternatives and anyOrder swaps', () => {

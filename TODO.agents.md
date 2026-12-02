@@ -25,7 +25,7 @@ tools/content-build/
   build.ts                          # load -> validate -> cross-check -> verify -> emit (CLI + buildContent())
   verify.ts                         # rust-verify driver: rustc per snippet, cached outcomes
   build.test.ts                     # node:test fixtures that must pass/fail
-tools/rust-verify/                  # rust-toolchain.toml pin (1.98.1), cases/ and .cache/ (gitignored)
+tools/languages/<lang>/             # language adapters: adapter.ts, tool pins, cases/ and .cache/ (gitignored)
 topics/<id>/                        # one topic's authored content (03 §2, 04 §3)
 ```
 
@@ -392,7 +392,8 @@ also works. CI doesn't need either.
 
 - [x] Phase 1: `content/` moved to `topics/rust/`; `content-build --topic <id>` writes `app/public/content/<id>/` and
   `topics.json`; loader reads the active topic; `ATTRIBUTIONS.md` per topic
-- [ ] Phase 2: language adapter (`tools/languages/rust/`), language-keyed `code`, `code.source` in the app
+- [x] Phase 2: language adapter (`tools/languages/rust/`), language-keyed `code`, `code.source` in the app;
+  `topics/rust/topic.yaml` holds `language` (adapter + edition); `expectStderr`/`expectExitCode` added
 - [ ] Phase 3: `topic.yaml` and de-Rusting the app
 - [ ] Phase 4: per-course progress, backup v2, topic switcher
 - [ ] Phase 5: Brain Nybbles flavour, Bash adapter and `topics/bash/`

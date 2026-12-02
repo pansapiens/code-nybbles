@@ -2,7 +2,7 @@
   <div class="stack">
     <!-- eslint-disable-next-line vue/no-v-html -- build-rendered, html:false Markdown -->
     <h1 class="md" v-html="exercise.prompt" />
-    <CodeCard v-if="exercise.type === 'predict-output'" :code="exercise.code.rust" />
+    <CodeCard v-if="exercise.type === 'predict-output'" :code="exercise.code.source" />
     <ol class="answer" :class="lines ? 'as-lines' : 'as-words'" aria-label="Your answer">
       <li v-for="(key, i) in placed" :key="key">
         <AnswerTile mono :state="placedState" :aria-label="`${items[key]!.text.trim()}. Tap to remove`" @click="remove(i)">

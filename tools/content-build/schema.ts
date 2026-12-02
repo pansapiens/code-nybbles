@@ -10,14 +10,18 @@ export const Slug = z.string().regex(/^[a-z0-9]+(?:[.-][a-z0-9]+)*$/, 'expected 
 export const ConceptId = z
   .string()
   .regex(/^[a-z][a-z0-9-]*(?:\.[A-Za-z0-9-]+)+$/, 'expected a dotted concept id like `own.move`')
-export const ErrorCode = z.string().regex(/^E\d{4}$/, 'expected an error code like E0382')
 
 export const VerifyMode = z.enum(['run', 'compile', 'compile-fail', 'test', 'none'])
 
-/** Expectations checked by rust-verify (plans/03 §4.2). */
+/** Expectations checked by the topic's language adapter (plans/03 §4.2, plans/04 §5.2). */
 const Expectations = {
   expectStdout: z.string().optional(),
-  expectErrors: z.array(ErrorCode).optional(),
+  /** Substring of the program's standard error (`verify: run`). */
+  expectStderr: z.string().optional(),
+  /** Exit status the program must end with (`verify: run`); without it, anything but 0 fails. */
+  expectExitCode: z.number().int().min(0).max(255).optional(),
+  /** Error codes in the language adapter's format (Rust: `E0382`); checked by content-build. */
+  expectErrors: z.array(z.string()).optional(),
   /** Substring of the compiler output, for errors without a code (syntax errors). */
   expectErrorMessage: z.string().optional(),
   /** `true`, or a substring the panic message must contain. */
@@ -30,7 +34,15 @@ const Expectations = {
 }
 
 function checkExpectations(
-  c: { verify: string; verifyReason?: string; expectErrors?: string[]; expectErrorMessage?: string; expectStdout?: string },
+  c: {
+    verify: string
+    verifyReason?: string
+    expectErrors?: string[]
+    expectErrorMessage?: string
+    expectStdout?: string
+    expectStderr?: string
+    expectExitCode?: number
+  },
   ctx: z.RefinementCtx,
 ) {
   if (c.verify === 'none' && !c.verifyReason)
@@ -39,21 +51,41 @@ function checkExpectations(
     ctx.addIssue({ code: 'custom', message: '`verify: compile-fail` needs `expectErrors` or `expectErrorMessage`' })
   if (c.expectStdout !== undefined && c.verify !== 'run')
     ctx.addIssue({ code: 'custom', message: '`expectStdout` needs `verify: run`' })
+  if ((c.expectStderr !== undefined || c.expectExitCode !== undefined) && c.verify !== 'run')
+    ctx.addIssue({ code: 'custom', message: '`expectStderr` and `expectExitCode` need `verify: run`' })
 }
 
-export const Code = z
+const CODE_FIELDS = new Set(['lang', 'source', 'verify', 'verifyReason', 'wrap', 'hidden', ...Object.keys(Expectations)])
+
+/**
+ * Snippets are authored with the language as the key (`rust: ...`, `bash: ...`) and normalised to
+ * `lang` + `source` (plans/04 §5.1). content-build checks `lang` against the topic's adapter.
+ */
+function languageKeyed(raw: unknown): unknown {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return raw
+  const langs = Object.keys(raw).filter((k) => !CODE_FIELDS.has(k))
+  if (langs.length !== 1) return raw // the strict object below reports what is wrong
+  const { [langs[0]!]: source, ...rest } = raw as Record<string, unknown>
+  return { ...rest, lang: langs[0], source }
+}
+
+export const Code = z.preprocess(
+  languageKeyed,
+  z
   .object({
-    rust: z.string().min(1),
+    lang: z.string().regex(/^[a-z][a-z0-9-]*$/, 'expected a language key like `rust:`'),
+    source: z.string().min(1),
     verify: VerifyMode,
     verifyReason: z.string().optional(),
-    /** `auto`: wrap in `fn main() {}` for verification unless the snippet defines `main`. */
+    /** `auto`: let the adapter wrap the snippet for verification (Rust: in `fn main() {}` unless it has one). */
     wrap: z.enum(['auto', 'none']).default('auto'),
     /** Extra code used only for verification, never shown. */
     hidden: z.object({ before: z.string().optional(), after: z.string().optional() }).optional(),
     ...Expectations,
   })
   .strict()
-  .superRefine(checkExpectations)
+  .superRefine(checkExpectations),
+)
 
 const OptionId = z.string().regex(/^[a-z0-9-]+$/)
 
@@ -159,7 +191,7 @@ export const FillTokens = z
     type: z.literal('fill-tokens'),
     ...base,
     prompt: z.string(),
-    /** `code.rust` contains `___1___`, `___2___`, ... markers. */
+    /** `code.source` contains `___1___`, `___2___`, ... markers. */
     code: Code,
     blanks: z.record(z.string().regex(/^\d+$/), Blank),
     bank: z.array(z.string()).min(2),
@@ -204,10 +236,10 @@ export const SpotBug = z
     ...base,
     prompt: z.string(),
     code: Code,
-    /** 1-based line number of the bug in `code.rust`. */
+    /** 1-based line number of the bug in `code.source`. */
     answer: z.number().int().min(1),
     /**
-     * Line rustc highlights, when that is not the line to tap (the mistake is earlier).
+     * Line the compiler highlights, when that is not the line to tap (the mistake is earlier).
      * Checked against the compiler; `answer` may differ.
      */
     compilerLine: z.number().int().min(1).optional(),
@@ -371,9 +403,24 @@ export const Course = z
     id: Slug,
     title: z.string(),
     mascot: Slug,
-    edition: z.enum(['2021', '2024']),
     /** Section directory names, in order. */
     sections: z.array(z.string()).min(1),
+  })
+  .strict()
+
+/** Topic config (plans/04 §4); grows with branding and strings in Phase 3. */
+export const Topic = z
+  .object({
+    /** Omit for non-code topics: then only unverified code and code-free exercise types are allowed. */
+    language: z
+      .object({
+        /** A directory in tools/languages/. */
+        adapter: Slug,
+        /** Passed to the adapter, and part of the verification cache key (Rust: `edition`). */
+        options: z.record(z.string(), z.unknown()).default({}),
+      })
+      .strict()
+      .optional(),
   })
   .strict()
 
@@ -394,12 +441,13 @@ export type Build = z.output<typeof Build>
 export type Unit = z.output<typeof Unit>
 export type Section = z.output<typeof Section>
 export type Course = z.output<typeof Course>
+export type Topic = z.output<typeof Topic>
 export type Concept = z.output<typeof Concept>
 export type PathEntry = z.output<typeof PathEntry>
 
 // ---- Compiled output (what the app loads) ----
 
-/** Facts captured by rust-verify, baked into exercises. Keyed by snippet. */
+/** Facts captured by the language adapter, baked into exercises. Keyed by snippet. */
 export interface VerifiedCode {
   /** Rendered compiler diagnostics (`--color never`) for compile-fail snippets. */
   compilerOutput?: string

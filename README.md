@@ -22,7 +22,7 @@ pnpm build               # content build + type-check + production build to app/
 ```
 
 `pnpm content:check` validates content without compiling snippets. Snippets are compiled with the toolchain
-pinned in `tools/rust-verify/rust-toolchain.toml` (rustup installs it on first use). If linking fails because
+pinned in `tools/languages/rust/rust-toolchain.toml` (rustup installs it on first use). If linking fails because
 the `cc` on your PATH can't link Rust's std (for example a conda/micromamba gcc), point it at the system
 compiler: `export RUST_VERIFY_LINKER=/usr/bin/gcc`.
 
@@ -63,7 +63,7 @@ A tag such as `v0.1` runs the same build in CI and attaches `code-nybbles-v0.1.a
 | `app/src/domain/` | Pure TypeScript game rules (streak, XP, economy, SRS, grading), no framework imports |
 | `app/src/db/` | Dexie (IndexedDB) schema |
 | `tools/content-build/` | Content zod schema (shared with the app), validation, cross-checks, JSON bundles, snippet verification |
-| `tools/rust-verify/` | Pinned Rust toolchain and the verification cache |
+| `tools/languages/rust/` | Pinned Rust toolchain and the verification cache |
 | `topics/<id>/` | One topic's course content (YAML + Markdown), licence and attributions (plans/04) |
 
 ## Licence

@@ -2,7 +2,7 @@
   <div class="stack">
     <!-- eslint-disable-next-line vue/no-v-html -- build-rendered, html:false Markdown -->
     <h1 class="md" v-html="exercise.prompt" />
-    <CodeCard :code="exercise.code.rust" />
+    <CodeCard :code="exercise.code.source" />
     <div class="yes-no" role="radiogroup" aria-label="Does it compile?">
       <AnswerTile
         v-for="c in [true, false]"

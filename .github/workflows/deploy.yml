@@ -34,15 +34,15 @@ jobs:
         run: pnpm exec eslint . && pnpm lint:style
       - name: Type-check
         run: pnpm type-check
-      # rustup reads tools/rust-verify/rust-toolchain.toml and installs the pinned toolchain
+      # rustup reads tools/languages/rust/rust-toolchain.toml and installs the pinned toolchain
       - name: Rust toolchain
-        working-directory: tools/rust-verify
+        working-directory: tools/languages/rust
         run: rustc --version
       - uses: actions/cache@v6
         with:
-          path: tools/rust-verify/.cache
-          key: rust-verify-${{ hashFiles('tools/rust-verify/rust-toolchain.toml') }}-${{ github.sha }}
-          restore-keys: rust-verify-${{ hashFiles('tools/rust-verify/rust-toolchain.toml') }}-
+          path: tools/languages/rust/.cache
+          key: rust-verify-${{ hashFiles('tools/languages/rust/rust-toolchain.toml') }}-${{ github.sha }}
+          restore-keys: rust-verify-${{ hashFiles('tools/languages/rust/rust-toolchain.toml') }}-
       - name: Unit tests
         run: pnpm test
       - name: Content build tests

@@ -27,12 +27,12 @@ jobs:
         run: rustup toolchain install stable --profile minimal
       - uses: actions/cache@v6
         with:
-          path: tools/rust-verify/.cache
+          path: tools/languages/rust/.cache
           key: rust-verify-stable-${{ hashFiles('topics/**', 'tools/content-build/**') }}
           restore-keys: rust-verify-stable-
       - name: Verify against latest stable
         env:
-          # Overrides tools/rust-verify/rust-toolchain.toml. Outcomes are cached by rustc version.
+          # Overrides tools/languages/rust/rust-toolchain.toml. Outcomes are cached by rustc version.
           RUSTUP_TOOLCHAIN: stable
         run: |
           set +e

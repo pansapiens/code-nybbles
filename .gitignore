@@ -5,9 +5,9 @@ coverage/
 .eslintcache
 test-results/
 playwright-report/
-tools/rust-verify/target/
-tools/rust-verify/cases/
+tools/languages/*/target/
+tools/languages/*/cases/
 app/public/content/
 .DS_Store
 *.local
-tools/rust-verify/.cache/
+tools/languages/*/.cache/
