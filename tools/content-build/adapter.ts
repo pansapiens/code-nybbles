@@ -66,6 +66,8 @@ export interface LanguageAdapter {
   errorCode?: RegExp
   /** 1-based line the tool reports for the first error, for spot-bug checks. */
   errorLine?(output: string): number | undefined
+  /** Starts a comment line (`//`, `#`); comment placement can't change a program's output. */
+  lineComment?: string
   /** A language-specific warning about a shown snippet, if any. */
   lint?(source: string, opts: PrepareOptions): string | undefined
   /** Advice for a tool failure the author can fix locally (Rust: an unusual linker). */

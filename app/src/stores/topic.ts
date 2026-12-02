@@ -13,6 +13,7 @@ export const DEFAULT_STRINGS: Required<TopicStrings> = {
   experienceSome: 'I know some {title}',
   placementHint: 'Already know some {title}? Answer a few questions to skip ahead.',
   bookRef: 'Read more',
+  compilesPrompt: 'Does this compile?',
 }
 
 export const topicText = (strings: TopicStrings, title: string, key: keyof TopicStrings) =>

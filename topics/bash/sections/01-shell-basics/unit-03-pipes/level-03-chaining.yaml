@@ -196,7 +196,6 @@ lessons:
 
       - type: compiles
         id: compiles-trailing-and
-        prompt: Is this valid Bash?
         code:
           bash: |
             mkdir out &&

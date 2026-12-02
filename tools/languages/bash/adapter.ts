@@ -3,8 +3,8 @@
  * scratch directory with a clean environment. This isolates snippets from the developer's environment;
  * it is not a security sandbox. ponytail: no bubblewrap/container; add one if third-party content is accepted.
  */
-import { execFile } from 'node:child_process'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { execFile, spawn } from 'node:child_process'
+import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
@@ -15,6 +15,9 @@ const DIR = new URL('./', import.meta.url).pathname
 /** What `pwd` and `$HOME` print, whatever the scratch directory is really called. */
 export const HOME = '/home/learner'
 
+/** GNU coreutils first where Homebrew installs them, so macOS output matches Linux (CI is the reference). */
+const PATH = [...['/opt/homebrew/opt/coreutils/libexec/gnubin', '/usr/local/opt/coreutils/libexec/gnubin'].filter(existsSync), '/usr/bin', '/bin'].join(':')
+
 let version: string | undefined
 
 const prepare = (source: string, { hidden }: PrepareOptions) => (hidden?.before ?? '') + source + (hidden?.after ?? '')
@@ -24,22 +27,31 @@ async function bash(tmp: string, args: string[], stdin = '') {
   const clean = (s = '') => s.replaceAll(`${tmp}/home`, HOME).replaceAll(`${tmp}/main.sh`, 'main.sh').replaceAll(tmp, '/home')
   const home = join(tmp, 'home')
   // The scratch root stands in for /home, so `cd ..; pwd` prints /home.
-  // ponytail: kills bash only on timeout, so a stray `sleep 999 &` still holding stdout keeps the case
-  // waiting; content backgrounds short jobs and `wait`s for them.
-  const run = exec('bash', args, {
-    cwd: home,
-    timeout: RUN_TIMEOUT_MS,
-    env: { PATH: '/usr/bin:/bin', HOME: home, LC_ALL: 'C.UTF-8' },
-  })
-  run.child.stdin!.on('error', () => {}) // EPIPE when the script exits without reading
-  run.child.stdin!.end(stdin)
+  // Its own process group (spawn, since execFile drops `detached`): when bash exits or times out, background
+  // jobs it left running die with it, as they would when a terminal closes, instead of holding stdout open.
+  const child = spawn('bash', args, { cwd: home, detached: true, env: { PATH, HOME: home, LC_ALL: 'C.UTF-8' } })
+  const killGroup = () => {
+    try {
+      process.kill(-child.pid!, 'SIGKILL')
+    } catch {} // ESRCH: nothing left
+  }
+  let timedOut = false
+  const timer = setTimeout(() => ((timedOut = true), killGroup()), RUN_TIMEOUT_MS)
+  child.on('exit', killGroup)
+  let stdout = ''
+  let stderr = ''
+  child.stdout.setEncoding('utf8').on('data', (d: string) => (stdout += d))
+  child.stderr.setEncoding('utf8').on('data', (d: string) => (stderr += d))
+  child.stdin.on('error', () => {}) // EPIPE when the script exits without reading
+  child.stdin.end(stdin)
   try {
-    const r = await run
-    return { stdout: clean(r.stdout), stderr: clean(r.stderr), exitCode: 0, timedOut: false }
-  } catch (e) {
-    const err = e as { stdout?: string; stderr?: string; code?: number | string; killed?: boolean }
-    if (typeof err.code === 'string') throw e // ENOENT: bash itself is missing
-    return { stdout: clean(err.stdout), stderr: clean(err.stderr), exitCode: err.code ?? 1, timedOut: !!err.killed }
+    const exitCode = await new Promise<number>((resolve, reject) => {
+      child.on('error', reject) // ENOENT: bash itself is missing
+      child.on('close', (code) => resolve(code ?? 1))
+    })
+    return { stdout: clean(stdout), stderr: clean(stderr), exitCode, timedOut }
+  } finally {
+    clearTimeout(timer)
   }
 }
 
@@ -70,6 +82,7 @@ const bashAdapter: LanguageAdapter = {
   prepare,
   execute,
   modes: ['run', 'compile', 'compile-fail'],
+  lineComment: '#',
   /** `main.sh: line 3: syntax error near unexpected token` */
   errorLine: (output) => {
     const m = /main\.sh: line (\d+):/.exec(output)

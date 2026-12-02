@@ -223,7 +223,8 @@ export const Compiles = z
   .object({
     type: z.literal('compiles'),
     ...base,
-    prompt: z.string().default('Does this compile?'),
+    /** Defaults to the topic's `strings.compilesPrompt` ("Does this compile?"), filled in by the build. */
+    prompt: z.string().optional(),
     code: Code,
     answer: z.boolean(),
     followUp: z.object({ prompt: z.string(), options: Options, answer: OptionId }).strict().optional(),
@@ -430,6 +431,8 @@ export const TopicStrings = z
     placementHint: z.string(),
     /** Link text for a unit's `bookRef`. */
     bookRef: z.string(),
+    /** Default prompt for `compiles` exercises. */
+    compilesPrompt: z.string(),
   })
   .partial()
   .strict()

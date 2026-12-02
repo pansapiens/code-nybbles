@@ -27,7 +27,8 @@ pnpm build               # content build + type-check + production build to app/
 pinned in `tools/languages/rust/rust-toolchain.toml` (rustup installs it on first use). If linking fails because
 the `cc` on your PATH can't link Rust's std (for example a conda/micromamba gcc), point it at the system
 compiler: `export RUST_VERIFY_LINKER=/usr/bin/gcc`. Bash snippets run with the system `bash` in a scratch
-directory with a clean environment (`tools/languages/bash/adapter.ts`).
+directory with a clean environment (`tools/languages/bash/adapter.ts`). Expected output follows GNU coreutils, as
+on Linux and in CI; on macOS, `brew install coreutils` and the adapter puts the GNU tools first on its PATH.
 
 A flavour file (`flavours/brain-nybbles.yaml`) sets the app's name, description, base path and topics.
 `FLAVOUR=<name>` picks another file in `flavours/` for both the content build and the app build.

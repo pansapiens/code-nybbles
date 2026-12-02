@@ -498,8 +498,8 @@ Each phase ends with all tests passing, the Rust app behaving as before, and a c
 
 ### Phase 6: first non-code topic (pilot)
 
-- Pick one of chess, maths or music theory (not yet decided). Add the matching `figure` kind (§5.4) and,
-  for maths, build-time KaTeX.
+- Topic: immunology, including the structural biology of immunology (decided 2026-12-02). Add the `figure`
+  kinds it needs (§5.4), for example protein structure images or diagrams.
 - One section of content using only the generic exercise types.
 - Review which exercise interactions are missing for the topic (for example "tap a square" for chess) and
   plan them separately; do not build them speculatively.
@@ -540,6 +540,6 @@ Smallest set that fails if the logic breaks:
 2. **Name**: the multi-topic app is called **Brain Nybbles**. Web path, storage name and Android app id stay
    as they are, so existing users keep their progress and installs update in place.
 3. **Second topic**: shell scripting in Bash, starting with basic commands, redirection, one-liners and
-   backgrounding. Short to begin with. The first non-code topic is not decided.
+   backgrounding. Short to begin with. The first non-code topic is immunology, including its structural biology.
 4. **Hearts and gems**: shared across topics (as are streak and daily goal).
 5. **Content location**: topic packs live in this repo for now.

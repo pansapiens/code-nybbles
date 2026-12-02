@@ -92,6 +92,7 @@ const rust: LanguageAdapter = {
   execute,
   modes: ['run', 'compile', 'compile-fail', 'test'],
   errorCode: /E\d{4}/,
+  lineComment: '//',
   /** 1-based line of the first span in rustc's rendered diagnostic (` --> main.rs:3:5`). */
   errorLine: (output) => {
     const m = /-->\s+\S+:(\d+):\d+/.exec(output)

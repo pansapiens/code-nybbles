@@ -247,9 +247,9 @@ const spot = (answer: number, extra: object = {}) => ({
 
 test('a spot-bug answer must be the line the compiler points at, unless compilerLine says otherwise', async () => {
   assert.equal(await errors([spot(2)]), '')
-  assert.match(await errors([spot(1)]), /answer line 1 but the compiler points at line 2/)
+  assert.match(await errors([spot(1)]), /answer line 1 but the error points at line 2/)
   assert.equal(await errors([spot(1, { compilerLine: 2 })]), '')
-  assert.match(await errors([spot(1, { compilerLine: 3 })]), /compilerLine 3 but the compiler points at line 2/)
+  assert.match(await errors([spot(1, { compilerLine: 3 })]), /compilerLine 3 but the error points at line 2/)
   const wrapped = spot(1)
   wrapped.code = { rust: 'println("hi");\n', wrap: 'auto', verify: 'compile-fail', expectErrors: ['E0423'] }
   assert.equal(await errors([wrapped]), '')
@@ -334,4 +334,46 @@ test('bash runs in a scratch home with a clean environment, and syntax errors re
   assert.equal(bad.compiled, false)
   assert.equal(bash.errorLine!(bad.compilerOutput), 3)
   assert.match((await out('nosuchcmd\n')).stderr!, /^main\.sh: line 1: nosuchcmd: command not found/)
+})
+
+test('bash background jobs left running are killed when the script ends', async () => {
+  const t0 = performance.now()
+  const r = await bash.execute({ id: 'b', source: 'sleep 30 &\necho done\n', mode: 'run', options: {} }, mkdtempSync(join(tmpdir(), 'cn-bash-')))
+  assert.equal(r.stdout, 'done\n')
+  assert.equal(r.timedOut, false)
+  assert.ok(performance.now() - t0 < 5000)
+})
+
+test('bash checks: swapped lines that still work, quiet failures, and runtime spot-bug lines', async () => {
+  const run = async (exercises: unknown[]) => {
+    const r = await buildContent({ contentDir: fixture(exercises, { adapter: 'bash' }) })
+    return r.issues.errors.map((i) => i.message).join('\n')
+  }
+  const parsons = (lines: string[], distractors: string[] = []) => ({
+    type: 'parsons',
+    id: 'p',
+    prompt: 'p',
+    lines: lines.map((text, i) => ({ id: `l${i}`, text })),
+    distractors: distractors.map((text, i) => ({ id: `d${i}`, text })),
+    answer: lines.map((_, i) => `l${i}`),
+    verify: { mode: 'run', harness: '{{solution}}', expectStdout: 'a\nb\n' },
+    explanation: 'e',
+    concepts: ['intro.main'],
+  })
+  // `echo a > f` and `echo b >> f` swapped print "b\na": not flagged. Two independent setup lines are.
+  assert.equal(await run([parsons(['echo a > f', 'echo b >> f', 'cat f'])]), '')
+  assert.match(await run([parsons(['x=a', 'y=b', 'echo $x; echo $y'])]), /swapping "x=a" and "y=b" also passes/)
+  // A distractor that fails quietly (stderr) while the script still prints the output is a different outcome.
+  assert.equal(await run([parsons(['echo a > f', 'echo b >> f', 'cat f'], ['cd f'])]), '')
+  const spot = (answer: number) => ({
+    type: 'spot-bug',
+    id: 's',
+    prompt: 'p',
+    code: { bash: 'echo hi\nech oops\n', verify: 'run', expectStdout: 'hi\n', expectExitCode: 127 },
+    answer,
+    explanation: 'e',
+    concepts: ['intro.main'],
+  })
+  assert.equal(await run([spot(2)]), '')
+  assert.match(await run([spot(1)]), /answer line 1 but the error points at line 2/)
 })

@@ -64,7 +64,6 @@ lessons:
 
       - type: compiles
         id: compiles-leading-amp
-        prompt: Is this valid Bash?
         code:
           bash: |
             & sleep 0.1
@@ -89,13 +88,9 @@ lessons:
         lines:
           - { id: l1, text: "ls nowhere > /dev/null 2>&1 &" }
           - { id: l2, text: "pid=$!" }
-          - { id: l3, text: "sleep 0.1 &" }
           - { id: l4, text: "wait \"$pid\" || echo ls failed" }
-          - { id: l5, text: "wait" }
           - { id: l6, text: "echo all done" }
-        answer: [l1, l2, l3, l4, l5, l6]
-        alternatives:
-          - [l3, l1, l2, l4, l5, l6]
+        answer: [l1, l2, l4, l6]
         verify:
           mode: run
           expectStdout: "ls failed\nall done\n"

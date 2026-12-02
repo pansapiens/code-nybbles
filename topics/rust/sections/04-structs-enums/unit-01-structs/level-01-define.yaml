@@ -471,8 +471,7 @@ lessons:
         prompt: "Arrange the lines so the program prints `Mia 21`"
         lines:
           - { id: l1, text: "struct User {" }
-          - { id: l2, text: "    name: String," }
-          - { id: l3, text: "    age: u32," }
+          - { id: l2, text: "    name: String, age: u32," }
           - { id: l4, text: "}" }
           - { id: l5, text: "fn make_user(name: String) -> User {" }
           - { id: l6, text: "    User { name, age: 21 }" }
@@ -485,13 +484,13 @@ lessons:
         distractors:
           - { id: d1, text: "    User { name: String, age: 21 }" }
           - { id: d2, text: "    name = String," }
-        answer: [l1, l2, l3, l4, l5, l6, l7, l8, l9, l10, l11, l12]
+        answer: [l1, l2, l4, l5, l6, l7, l8, l9, l10, l11, l12]
         alternatives:
-          - [l1, l2, l3, l4, l8, l9, l10, l11, l12, l5, l6, l7]
-          - [l5, l6, l7, l1, l2, l3, l4, l8, l9, l10, l11, l12]
-          - [l8, l9, l10, l11, l12, l1, l2, l3, l4, l5, l6, l7]
-          - [l8, l9, l10, l11, l12, l5, l6, l7, l1, l2, l3, l4]
-          - [l5, l6, l7, l8, l9, l10, l11, l12, l1, l2, l3, l4]
+          - [l1, l2, l4, l8, l9, l10, l11, l12, l5, l6, l7]
+          - [l5, l6, l7, l1, l2, l4, l8, l9, l10, l11, l12]
+          - [l8, l9, l10, l11, l12, l1, l2, l4, l5, l6, l7]
+          - [l8, l9, l10, l11, l12, l5, l6, l7, l1, l2, l4]
+          - [l5, l6, l7, l8, l9, l10, l11, l12, l1, l2, l4]
         verify:
           mode: run
           expectStdout: "Mia 21\n"

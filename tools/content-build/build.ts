@@ -89,9 +89,20 @@ interface Snippet {
   /** Absent for a Code Read's program. */
   exercise?: Exercise
   apply: (r: CaseResult) => void
-  /** A probe isn't held to the case's expectations; it returns a problem message, if any. */
-  probe?: (r: CaseResult) => string | undefined
+  /**
+   * A probe isn't held to the case's expectations; it returns a problem message, if any. `ref` is the
+   * exercise's own case (its id without the `#...` suffix), to compare outcomes with.
+   */
+  probe?: (r: CaseResult, ref?: CaseResult) => string | undefined
 }
+
+/**
+ * Would the learner see the same thing as for the right answer? Compares stderr and exit status as well as
+ * stdout: in Bash a wrong line often fails quietly and the script carries on to print the expected output.
+ */
+const sameOutcome = (r: CaseResult, ref?: CaseResult) =>
+  !r.problems.length &&
+  (!ref || (r.outcome.stdout === ref.outcome.stdout && r.outcome.stderr === ref.outcome.stderr && r.outcome.exitCode === ref.outcome.exitCode))
 
 /**
  * Wrong fill-tokens responses a learner can make, as blank key -> tile: each unused bank tile in each blank,
@@ -135,8 +146,9 @@ function snippetsFor(ex: CompiledExercise, gid: string, { adapter, options }: La
               stdin: code.stdin,
             },
             apply: () => {},
-            probe: (r) =>
-              r.outcome.compiled && r.outcome.exitCode === 0 && r.outcome.stdout === code.expectStdout
+            probe: (r, ref) =>
+              r.outcome.compiled && r.outcome.exitCode === 0 && r.outcome.stdout === code.expectStdout &&
+              (!ref || r.outcome.stderr === ref.outcome.stderr)
                 ? `also correct with ${changed.map(([k, t]) => `"${t}" in blank ${k}`).join(' and ')}; drop the tile or change the code`
                 : undefined,
           })
@@ -206,12 +218,31 @@ function snippetsFor(ex: CompiledExercise, gid: string, { adapter, options }: La
           exercise: ex,
           case: parsonsCase(`${gid}#dist${n++}`, solution),
           apply: () => {},
-          probe: (r) =>
-            r.problems.length
-              ? undefined
-              : `distractor ${JSON.stringify(d.text)} also passes in place of ${JSON.stringify(replaced)}`,
+          probe: (r, ref) =>
+            sameOutcome(r, ref) ? `distractor ${JSON.stringify(d.text)} also passes in place of ${JSON.stringify(replaced)}` : undefined,
         })
       }
+    }
+    // Neighbouring lines swapped must not also pass, or a learner is marked wrong for a working program
+    // (reordered pipeline stages often still work). Lines at different indents are skipped, since the
+    // indent shows the nesting, and so are comments and block edges. ponytail: adjacent swaps only, not every ordering.
+    const indent = (l = '') => /^\s*/.exec(l)![0]
+    const comment = (l = '') => !!adapter.lineComment && l.trimStart().startsWith(adapter.lineComment)
+    for (let i = 0; i + 1 < ex.answer.length; i++) {
+      const order = [...ex.answer]
+      ;[order[i], order[i + 1]] = [order[i + 1]!, order[i]!]
+      const [a, b] = [byId.get(order[i + 1]!), byId.get(order[i]!)]
+      const block = (l = '') => /\{\s*$/.test(l) || l.trimStart().startsWith('}') // `fn main() {`, `}`
+      if (solutions.has(text(order)) || indent(a) !== indent(b) || comment(a) || comment(b) || block(a) || block(b)) continue
+      out.push({
+        exercise: ex,
+        case: parsonsCase(`${gid}#swap${i}`, text(order)),
+        apply: () => {},
+        probe: (r, ref) =>
+          sameOutcome(r, ref)
+            ? `swapping ${JSON.stringify(a)} and ${JSON.stringify(b)} also passes; add that order to alternatives`
+            : undefined,
+      })
     }
   }
   return out
@@ -219,7 +250,8 @@ function snippetsFor(ex: CompiledExercise, gid: string, { adapter, options }: La
 
 /**
  * Guidebook code blocks in the topic's language (plans/03 §4.3), with mdBook-style attributes: `ignore` skips,
- * `compile_fail` (optionally with an error code) must fail, `should_panic` must panic, `no_run` compiles only.
+ * `compile_fail` (optionally with an error code) must fail, `should_panic` must panic, `no_run` compiles only,
+ * `exit=N` must end with exit status N.
  */
 export function guidebookCases(markdown: string, id: string, { adapter, options }: Lang): Case[] {
   if (!adapter) return []
@@ -231,6 +263,8 @@ export function guidebookCases(markdown: string, id: string, { adapter, options 
       const attrs = t.info.trim().split(/[\s,]+/).slice(1)
       if (attrs.includes('ignore')) return []
       const failing = attrs.includes('compile_fail')
+      // `exit=1`: the block ends with a failing command on purpose (Bash `grep` with no match).
+      const exit = attrs.find((a) => /^exit=\d+$/.test(a))
       return [
         {
           id: `${id}#${i + 1}`,
@@ -239,6 +273,7 @@ export function guidebookCases(markdown: string, id: string, { adapter, options 
           options,
           expectErrors: failing && code ? attrs.filter((a) => code.test(a)) : undefined,
           expectPanic: attrs.includes('should_panic') || undefined,
+          expectExitCode: exit ? Number(exit.slice(5)) : undefined,
         } satisfies Case,
       ]
     })
@@ -546,8 +581,9 @@ function checkAgainstOutcome(ex: Exercise, r: CaseResult, where: string, adapter
   }
   if (ex.type === 'decode-error' && ex.code.verify === 'run' && ex.code.hidden?.before && adapter.errorLine?.(r.outcome.stderr ?? '') !== undefined)
     issues.warn(where, "decode-error code has hidden.before and its error output names a line, so the line number won't match")
-  if (ex.type !== 'spot-bug' || ex.code.verify !== 'compile-fail') return
-  const compiled = adapter.errorLine?.(r.outcome.compilerOutput)
+  if (ex.type !== 'spot-bug' || (ex.code.verify !== 'compile-fail' && ex.code.verify !== 'run')) return
+  // A runtime error names its line too (Bash: `main.sh: line 3: ...`); Rust panics don't match errorLine.
+  const compiled = adapter.errorLine?.(ex.code.verify === 'run' ? (r.outcome.stderr ?? '') : r.outcome.compilerOutput)
   if (compiled === undefined) return
   const shown = shownErrorLine(adapter, compiled, ex.code.source, { wrap: ex.code.wrap, hidden: ex.code.hidden, mode: ex.code.verify })
   const claimed = ex.compilerLine ?? ex.answer
@@ -555,8 +591,8 @@ function checkAgainstOutcome(ex: Exercise, r: CaseResult, where: string, adapter
   issues.error(
     where,
     ex.compilerLine === undefined
-      ? `answer line ${ex.answer} but the compiler points at line ${shown}; set compilerLine: ${shown} if the bug is on another line`
-      : `compilerLine ${ex.compilerLine} but the compiler points at line ${shown}`,
+      ? `answer line ${ex.answer} but the error points at line ${shown}; set compilerLine: ${shown} if the bug is on another line`
+      : `compilerLine ${ex.compilerLine} but the error points at line ${shown}`,
   )
 }
 
@@ -573,7 +609,7 @@ export function renderMarkdown(ex: CompiledExercise) {
     ex.markdown = block(ex.markdown)
     return
   }
-  ex.prompt = inline(ex.prompt)
+  if (ex.prompt !== undefined) ex.prompt = inline(ex.prompt) // compiles prompts are filled in by then
   if (ex.explanation) ex.explanation = block(ex.explanation)
   if (ex.hint) ex.hint = inline(ex.hint)
   const opts = (options: Option[], textIsMarkdown: boolean) => {
@@ -733,6 +769,7 @@ export async function buildContent(opts: BuildOptions): Promise<BuildResult> {
             const where = `${lwhere}: ${lesson.id}/${ex.id}`
             if (exIds.has(ex.id)) issues.error(where, 'duplicate exercise id in lesson')
             exIds.add(ex.id)
+            if (ex.type === 'compiles') ex.prompt ??= topic?.strings.compilesPrompt ?? 'Does this compile?'
             checkExercise(ex, where, concepts, lang, issues)
             for (const c of ('concepts' in ex ? ex.concepts : undefined) ?? [])
               if (concepts.has(c) && !taught.has(c))
@@ -769,10 +806,11 @@ export async function buildContent(opts: BuildOptions): Promise<BuildResult> {
   if (opts.verify !== false && snippets.length && adapter) {
     const { results, compiled } = await verifyCases(adapter, snippets.map((x) => x.s.case))
     stats.compiled = compiled
+    const byId = new Map(results.map((r) => [r.id, r]))
     results.forEach((r, i) => {
       const { s, where } = snippets[i]!
       if (s.probe) {
-        const p = s.probe(r)
+        const p = s.probe(r, byId.get(r.id.split('#')[0]!))
         if (p) issues.error(where, p)
         return
       }

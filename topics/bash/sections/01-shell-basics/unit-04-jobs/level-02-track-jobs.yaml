@@ -286,7 +286,6 @@ lessons:
 
       - type: compiles
         id: compiles-two-on-line
-        prompt: Is this valid Bash?
         code:
           bash: |
             sleep 0.1 & sleep 0.2 &

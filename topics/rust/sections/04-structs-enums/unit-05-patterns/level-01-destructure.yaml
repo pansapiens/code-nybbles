@@ -415,6 +415,7 @@ lessons:
             struct Pt { x: i32, y: i32 }
             {{solution}}
           mode: run
+          denyWarnings: true # `_` before an arm makes it unreachable: a warning, not an error
           expectStdout: "origin\n"
         explanation: "Arms are tried top to bottom, so the most specific pattern goes first. If `Pt { x: 0, .. }` came first, `(0, 0)` would print `y axis`."
         concepts: [pattern.destructure, match.enum]

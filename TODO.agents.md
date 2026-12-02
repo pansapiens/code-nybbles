@@ -409,17 +409,19 @@ also works. CI doesn't need either.
   snippets. decode-error may use `verify: run` for runtime errors. Level lesson count: no minimum now (was 3).
   e2e covers adding a course and switching. Deviations: no `storageName` in the flavour (fixed `code-nybbles`);
   `appId`/name in `capacitor.config.ts` stay literal; no `language-drift.yml` matrix (Rust drift only)
-- [ ] Bash authoring follow-ups found in Phase 5:
-  - fill-tokens and parsons probes compare stdout only; in Bash a wrong line often fails quietly, so also compare
-    stderr/exit status (authors work around it with hidden `pwd` / `ls -F` checks)
-  - parsons: other orderings of the same lines are not checked, and pipelines often still work reordered
-  - spot-bug with `verify: run` doesn't check the answer line against `main.sh: line N:` in stderr
-  - predict-output `tiles` can't spell multi-line output (tiles join with spaces)
-  - guidebook blocks can't assert output or a non-zero exit
-  - `compiles` default prompt "Does this compile?" (Bash exercises set `prompt:`); a topic string would do
-  - 40-column `MAX_COLS` forces most pipelines onto several lines; maybe per topic
-  - `expectStderr` and baked error output follow GNU coreutils (CI and Linux); macOS authors may see mismatches
-  - the adapter kills only bash on timeout, not leftover background jobs
+- [x] Bash authoring follow-ups found in Phase 5:
+  - fill-tokens and parsons probes compare stderr and exit status with the right answer's run, not just stdout
+  - parsons: adjacent line swaps that still pass are errors (skipped across indents, comments and block edges);
+    fixed 5 Rust and 1 Bash exercise it found
+  - spot-bug with `verify: run` checks the answer against the error line in stderr (`main.sh: line N:`)
+  - guidebook blocks: `exit=N` attribute; runtime decode-errors only warn about hidden.before when the error
+    output names a line
+  - `strings.compilesPrompt` in topic.yaml (Bash: "Is this valid Bash?")
+  - Bash adapter: own process group, killed when bash exits or times out; GNU coreutils first on macOS
+  - Not changed: predict-output tiles already spell multi-line answers (whitespace is collapsed; write the
+    answer with its newlines). `MAX_COLS` stays 40: it is about phone width, and a pipeline split after `|`
+    is normal Bash. `nohup` prints "ignoring input" only on a terminal, so content should not show its log
+    verbatim. A runtime decode-error shows stderr only, not stdout printed before the error.
 
 ## Mascot (separate design task, 01 §4.6)
 

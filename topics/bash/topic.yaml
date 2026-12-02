@@ -12,4 +12,5 @@ strings:
   experienceRelated: I have typed a few commands
   experienceSome: I use Bash already
   bookRef: Read the Bash manual section
+  compilesPrompt: Is this valid Bash?
 # No courseComplete: the course is one short section so far.

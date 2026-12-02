@@ -205,7 +205,6 @@ lessons:
 
       - type: compiles
         id: compiles-trailing-pipe
-        prompt: Is this valid Bash?
         code:
           bash: |
             printf 'a\nb\n' |

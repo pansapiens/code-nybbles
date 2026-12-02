@@ -329,7 +329,7 @@ flowchart LR
 
 ### 4.3 Guidebook verification
 
-```` ```rust ```` blocks in `guidebook.md` are verified too, using mdBook-style annotations: ```` ```rust,compile_fail,E0382 ````, ```` ```rust,should_panic ````, ```` ```rust,ignore ```` (requires a reason comment). Plain blocks are run (wrapped in `main` when they have none); `no_run` only compiles.
+```` ```rust ```` blocks in `guidebook.md` are verified too, using mdBook-style annotations: ```` ```rust,compile_fail,E0382 ````, ```` ```rust,should_panic ````, ```` ```rust,ignore ```` (requires a reason comment). Plain blocks are run (wrapped in `main` when they have none); `no_run` only compiles; `exit=N` must end with exit status N (```` ```bash exit=1 ```` for a `grep` with no match).
 
 ---
 

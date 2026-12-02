@@ -343,6 +343,8 @@ lessons:
         distractors:
           - { id: d1, text: "    println!(\"{:?}\", queue.pop_back());" }
         answer: [l1, l2, l3, l4, l5, l6, l7]
+        alternatives:
+          - [l1, l2, l3, l4, l6, l5, l7] # Ana is still first out when Bo joins later
         verify:
           mode: run
           expectStdout: "Some(\"Ana\")\n"
