@@ -3,11 +3,11 @@
 Goal: use the same app to teach any topic we prepare content for, not just Rust. Support both delivery
 models from one mechanism:
 
-- **Standalone builds**: one topic per app ("Code Nybbles" for Rust, a separate app for Python, ...).
+- **Standalone builds**: one topic per app (for example a Rust-only build).
 - **Topic switcher**: one app with several topics and a course switcher, as Duolingo switches between
   languages, chess, maths and music.
 
-Status: proposal, 2026-12-02. Section references like `01 §6` point at the other plans in this folder.
+Status: decisions made 2026-12-02 (§12); implementation in progress. Section references like `01 §6` point at the other plans in this folder.
 
 ## 1. Recommendation in brief
 
@@ -23,7 +23,7 @@ Status: proposal, 2026-12-02. Section references like `01 §6` point at the othe
    global (as in Duolingo); levels, concepts, mistakes, XP-per-course and placement are keyed by course id.
    Existing events without a course id are read as `rust`, so current users lose nothing.
 5. Do it in phases (§9). Phases 1 to 3 are refactors with no visible change to the Rust app. A second code
-   topic (Python) is the test that the abstraction holds; a non-code topic (maths or chess) comes after.
+   topic (Bash shell scripting) is the test that the abstraction holds; a non-code topic comes after.
 
 The rest of this document is the detail behind each point.
 
@@ -103,16 +103,15 @@ topics/
     sections/...          # unchanged
     guidebook assets, LICENSE, ATTRIBUTIONS.md
     assets/               # icon.svg, mascot.svg, (optional) android icon set
-  python/                 # Phase 5 pilot
+  bash/                   # Phase 5 pilot
   chess/ or maths/        # Phase 6 pilot
 tools/
   content-build/          # generic: schema, validation, bundles, adapter interface
   languages/
     rust/                 # adapter.ts + rust-toolchain.toml + .cache (was tools/rust-verify)
-    python/               # Phase 5
+    bash/                 # Phase 5
 flavours/
-  code-nybbles.yaml       # today's app: topics [rust], base /code-nybbles/, appId io.github.pansapiens.codenybbles
-  nybbles.yaml            # example multi-topic flavour: topics [rust, python, ...]
+  brain-nybbles.yaml      # the main app: topics [rust, bash], base /code-nybbles/, appId io.github.pansapiens.codenybbles
 app/                      # topic-free; reads the flavour at build time and topics at run time
 ```
 
@@ -127,10 +126,10 @@ app/public/content/
   topics.json                     # index for this flavour: [{ id, title, colour, icon, manifest }]
   rust/manifest.json              # today's manifest, plus the resolved topic config
   rust/<section>.<hash>.json
-  python/...
+  bash/...
 ```
 
-`content-build` takes `--flavour flavours/code-nybbles.yaml` (or `--topic rust` for a quick single-topic
+`content-build` takes `--flavour flavours/brain-nybbles.yaml` (or `--topic rust` for a quick single-topic
 build) and writes one folder per topic plus `topics.json`. The service worker precaches all of them, so a
 multi-topic build stays fully offline. If bundle size becomes a problem, precache only the active topic and
 fetch others on switch (§8.4).
@@ -195,7 +194,7 @@ Rules:
 
 Today: `code: { rust: "...", verify: run }`, read as `code.rust` in about 10 places in the app.
 
-Proposal: keep the language name as the key when authoring (`rust:`, `python:`), and have `content-build`
+Proposal: keep the language name as the key when authoring (`rust:`, `bash:`), and have `content-build`
 normalise to `{ lang, source }` in compiled bundles. The schema accepts exactly one key that matches the
 topic's adapter.
 
@@ -217,10 +216,10 @@ Alternative considered: rename every `rust:` to `source:` with a one-off codemod
 export interface LanguageAdapter {
   id: string                                   // 'rust'
   version(): Promise<string>                   // cache key part (rustc --version)
-  /** Turn a shown snippet into a runnable source (Rust: wrap in fn main; Python: identity). */
+  /** Turn a shown snippet into a runnable source (Rust: wrap in fn main; Bash: identity). */
   prepare(source: string, opts: { wrap: string; hidden?: { before?: string; after?: string }; mode: CaseMode }): string
   run(cases: Case[], options: Record<string, unknown>): Promise<CaseResult[]>
-  /** Pattern for expectErrors codes, or undefined if the language has none (Python). */
+  /** Pattern for expectErrors codes, or undefined if the language has none (Bash). */
   errorCode?: RegExp
   /** 1-based line the tool reports for the first error, for spot-bug checks. */
   errorLine?(output: string): number | undefined
@@ -230,9 +229,7 @@ export interface LanguageAdapter {
 ```
 
 The outcome cache (`(tool version, options, mode, source)`) and parallelism stay in shared code, so each
-adapter is only the process call and output parsing. A Python adapter is roughly: `python3 -I main.py`,
-capture stdout and stderr, map `SyntaxError`/exception class names to "error codes", pin the interpreter
-version via `uv` or a container image in CI.
+adapter is only the process call and output parsing. The Bash adapter (Phase 5) is described in §9.
 
 ### 5.3 Exercise types by topic capability
 
@@ -281,14 +278,13 @@ plugin so the app does not need a maths renderer.
 
 Keep the current per-line regex highlighter (it fits short code cards) and turn its Rust constants into a
 small table keyed by language: keywords, string and comment patterns, number suffixes, macro pattern.
-Adding Python is then one table entry. Upgrade path, as already noted in `highlight.ts`: Shiki at build
+Adding Bash is then one table entry. Upgrade path, as already noted in `highlight.ts`: Shiki at build
 time, emitting pre-tokenised lines into bundles, if a topic needs better accuracy.
 
 ### 6.3 Playground and code runner
 
 `services/code-runner.ts` becomes a map from `runner.kind` to a run function. `rust-playground` is today's
-code. A Python runner could use Pyodide (runs offline in the browser, ~10 MB lazy download) or a remote
-service; decide in the Python phase. Topics without `runner` hide the Playground tab and nav entry.
+code. Bash has no runner at first (an in-browser Linux VM is possible later but large). Topics without `runner` hide the Playground tab and nav entry.
 The CSP `connect-src` in `index.html` is generated at build time from the runner origins of the flavour's
 topics, so a build never allows origins it does not use.
 
@@ -363,27 +359,26 @@ Data loss is the main risk in this whole plan, so Phase 4 needs a test that fold
 ### 8.1 Flavour file
 
 ```yaml
-# flavours/code-nybbles.yaml
-name: Code Nybbles
+# flavours/brain-nybbles.yaml
+name: Brain Nybbles
 shortName: Nybbles
-description: Learn Rust in bite-sized daily lessons.   # defaults to the single topic's tagline
-base: /code-nybbles/
-storageName: code-nybbles
-appId: io.github.pansapiens.codenybbles
-topics: [rust]
-icon: topics/rust/assets/icon.svg                      # defaults to the single topic's icon
+description: Learn in bite-sized daily lessons.  # a one-topic build defaults to the topic's tagline
+base: /code-nybbles/                             # GitHub Pages path follows the repo name; unchanged
+storageName: code-nybbles                        # unchanged, so existing progress is kept
+appId: io.github.pansapiens.codenybbles          # unchanged, so installed APKs update in place
+topics: [rust, bash]
 ```
 
-A Vite plugin (in `vite.config.ts`, no new dependency) reads `FLAVOUR=...` (default `code-nybbles`) and sets
+A Vite plugin (in `vite.config.ts`, no new dependency) reads `FLAVOUR=...` (default `brain-nybbles`) and sets
 the PWA manifest, `index.html` title and description, CSP `connect-src`, base path and icons. The app reads
 the flavour's public parts from `topics.json`.
 
 ### 8.2 Web deploys
 
-- Today's deploy becomes `FLAVOUR=code-nybbles pnpm build`, identical output.
-- Further flavours deploy under other base paths on the same GitHub Pages site (`/nybbles/`,
-  `/python-nybbles/`) via a CI matrix over `flavours/*.yaml`. Each build only runs the adapters its topics need,
-  so the Rust toolchain step is conditional.
+- The deploy becomes `pnpm build` with the default flavour (Brain Nybbles) at the existing path.
+- Further flavours, if wanted later, deploy under other base paths via a CI matrix over `flavours/*.yaml`.
+  Each build only runs the adapters its topics need.
+- CI installs the Rust toolchain and checks `bash --version` for the Bash adapter.
 - Per-language drift workflows (`rust-drift.yml`) become `language-drift.yml` with a matrix over adapters.
 
 ### 8.3 Android
@@ -393,8 +388,8 @@ the flavour's public parts from `topics.json`.
   `app/android/app/build.gradle` (one per flavour file), with `applicationId`, `app_name` and launcher icons
   per flavour, generated from the flavour YAML by a small script before `cap sync`. This keeps one
   `android/` project.
-- Recommendation: until there is a second app to publish, keep one Android app. If the switcher flavour
-  becomes the main app, it is the only Android build and no product flavours are needed.
+- Decision: Brain Nybbles is the only Android app, keeping the existing application id, so no product
+  flavours are needed. Only the displayed name changes.
 
 ### 8.4 Size
 
@@ -442,18 +437,30 @@ Each phase ends with all tests passing, the Rust app behaving as before, and a c
 - Checks: v1 event-log fold test (§7.3); a two-course fold test (a lesson in each extends one streak; levels
   and mistakes stay separate).
 
-### Phase 5: flavours and a second code topic (Python pilot)
+### Phase 5: Brain Nybbles flavour and a second code topic (Bash pilot)
 
-- Flavour files and the Vite plugin (§8.1); CI matrix (§8.2).
-- `tools/languages/python/` adapter; `topics/python/` with one section (3 to 4 units) adapted from an openly
-  licensed source (Python docs tutorial is PSF-licensed; check compatibility per 01 §13).
-- Python highlighter table; Playground runner decision (Pyodide vs none at first).
-- `flavours/nybbles.yaml` with `[rust, python]`, deployed to a preview path.
+- `flavours/brain-nybbles.yaml` and the Vite plugin (§8.1); rename displayed app name to Brain Nybbles.
+- `tools/languages/bash/` adapter:
+  - `run`: `bash main.sh` in a fresh temporary directory with a clean environment
+    (`env -i PATH=/usr/bin:/bin HOME=<tmp> LC_ALL=C.UTF-8`), stdin piped, a timeout, stdout captured.
+    Content is our own and reviewed, so this is isolation from the developer's environment, not a security
+    sandbox. ponytail: no bubblewrap/container; add one if third-party content is ever accepted.
+  - `compile` / `compile-fail`: `bash -n` (syntax check only). Errors have no codes, so `expectErrorMessage`
+    is used; `errorLine` parses `main.sh: line N:`.
+  - `version()`: first line of `bash --version`. Snippets must avoid output that differs between machines
+    (`ls -l` dates, `$RANDOM`, process ids); fixture files are created with `hidden.before`.
+  - Background jobs: snippets that print from `&` jobs use `wait` so output order is deterministic.
+- `topics/bash/`: one short section, enough to be a useful start, written for this project:
+  1. First commands: `echo`, `pwd`, `ls`, `cd`, `cat`, `mkdir`, `touch`, `cp`, `mv`, `rm`, reading `man`/`--help`.
+  2. Redirection: `>`, `>>`, `<`, `2>`, `2>&1`, `/dev/null`, here-strings.
+  3. Pipes and one-liners: `|`, `grep`, `sort`, `uniq -c`, `wc -l`, `head`/`tail`, `cut`, `tr`, `;`, `&&`, `||`.
+  4. Background jobs: `&`, `jobs`, `fg`/`bg`, `wait`, `$!`, `sleep`, `nohup`, Ctrl-C/Ctrl-Z.
+- Bash highlighter table; no Playground for Bash at first (tab hidden for that topic).
 - This phase is the real test of Phases 1 to 4. Expect to fix leaks found here.
 
 ### Phase 6: first non-code topic (pilot)
 
-- Pick one of chess, maths or music theory (see open question 3). Add the matching `figure` kind (§5.4) and,
+- Pick one of chess, maths or music theory (not yet decided). Add the matching `figure` kind (§5.4) and,
   for maths, build-time KaTeX.
 - One section of content using only the generic exercise types.
 - Review which exercise interactions are missing for the topic (for example "tap a square" for chess) and
@@ -482,21 +489,19 @@ Smallest set that fails if the logic breaks:
 | Risk | Mitigation |
 |---|---|
 | Existing users lose progress on upgrade | Keep DB name; `course` defaults to `rust`; v1 fold test; backup v1 import |
-| Abstraction shaped only by Rust, breaks on the second topic | Python pilot in Phase 5 before any non-code topic; expect adapter interface edits there |
+| Abstraction shaped only by Rust, breaks on the second topic | Bash pilot in Phase 5 before any non-code topic; expect adapter interface edits there |
 | Achievement ids renamed, losing earned state | Keep stored ids, change only display titles |
 | Multi-topic precache grows | Lazy per-topic fetch (§8.4) when needed |
 | Android flavours add build complexity | Defer product flavours until a second app is actually published |
 | Topic strings drift (a new screen hard-codes "Rust") | Phase 3 guard test runs in CI |
 
-## 12. Open questions for the user
+## 12. Decisions (2026-12-02)
 
-1. **Delivery priority**: standalone builds first, switcher first, or both from Phase 4/5 as planned? The
-   plan supports both; the question is which flavour becomes the main deployed and Android app.
-2. **Umbrella name and identity**: if there is a multi-topic app, what is it called ("Nybbles"?), and does
-   "Code Nybbles" stay the Rust-only app or become the umbrella for programming languages?
-3. **Second and third topics**: is Python the right second code topic? Which non-code topic matters most
-   (maths, chess, music, something else)? This decides which `figure` kind comes first.
-4. **Global vs per-course hearts and gems**: this plan follows Duolingo (global). Any reason to separate them?
-5. **Content repo split**: keep topic packs in this repo, or allow a topic pack to live in its own repo
-   (pulled in as a git submodule or npm package)? This plan assumes one repo; splitting later only needs
-   `content-build` to accept a path outside `topics/`.
+1. **Delivery**: the multi-topic app is the main app (web and Android). With one topic configured, the
+   switcher is hidden and it behaves as a single-topic app; no separate standalone builds are planned now.
+2. **Name**: the multi-topic app is called **Brain Nybbles**. Web path, storage name and Android app id stay
+   as they are, so existing users keep their progress and installs update in place.
+3. **Second topic**: shell scripting in Bash, starting with basic commands, redirection, one-liners and
+   backgrounding. Short to begin with. The first non-code topic is not decided.
+4. **Hearts and gems**: shared across topics (as are streak and daily goal).
+5. **Content location**: topic packs live in this repo for now.
