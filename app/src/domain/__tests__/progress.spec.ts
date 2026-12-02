@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   courseAchievement,
+  courseProgress,
   buy,
   completeLesson,
   completePlacement,
@@ -33,8 +34,9 @@ const lesson = (over: Partial<LessonResult> = {}): LessonResult => ({
   ...over,
 })
 const BEGINNER_FINAL = 'collections.hashmap.checkpoint'
-const FINISHED = courseAchievement({ id: 'rustacean-initiate', title: 'T', description: 'D', level: BEGINNER_FINAL })
-const ctx = (now: number, over: Partial<Ctx> = {}): Ctx => ({ now, tz: TZ, dailyGoalXp: 20, random: () => 0, courseAchievements: [FINISHED], ...over })
+const FINISHED = courseAchievement({ course: 'rust', id: 'rustacean-initiate', title: 'T', description: 'D', level: BEGINNER_FINAL })
+const ctx = (now: number, over: Partial<Ctx> = {}): Ctx => ({ now, tz: TZ, dailyGoalXp: 20, course: 'rust', random: () => 0, courseAchievements: [FINISHED], ...over })
+const rust = (p: Progress) => courseProgress(p, 'rust')
 
 /** Runs commands like the app does, keeping the log; returns both the live state and the log. */
 function session() {
@@ -64,7 +66,7 @@ describe('progress', () => {
     s.run(r2)
     expect(r2.notices).toContainEqual({ type: 'daily_goal_reached', gems: 10 })
     expect(s.state.daily['2026-10-01']).toEqual({ xp: 25, sessions: 2, chest: true })
-    expect(s.state.levels['s.u.a']).toMatchObject({ lessons: 2, bestAccuracy: 1 })
+    expect(rust(s.state).levels['s.u.a']).toMatchObject({ lessons: 2, bestAccuracy: 1 })
     // Code Reads and checkpoints have flat XP, with no perfect bonus.
     expect(completeLesson(s.state, lesson({ codeRead: true }), ctx(T0)).xp).toBe(15)
     expect(completeLesson(s.state, lesson({ checkpoint: true }), ctx(T0)).xp).toBe(30)
@@ -89,12 +91,12 @@ describe('progress', () => {
     s.run(openChest(s.state, 'chest-late', ctx(T0 + 1500)))
     const before = s.state
     s.run(rewindProgress(s.state, { unitId: 'u2', levelIds: ['late'], chestIds: ['chest-late'], conceptIds: ['var.let'] }, ctx(T0 + 2000)))
-    expect(s.state.levels.early?.lessons).toBe(1)
-    expect(s.state.levels.late).toBeUndefined()
-    expect(s.state.openedChests).toEqual([])
-    expect(s.state.mistakes['late/l1/q']).toBeUndefined()
-    expect(s.state.concepts.intro).toBeDefined()
-    expect(s.state.concepts['var.let']).toBeUndefined()
+    expect(rust(s.state).levels.early?.lessons).toBe(1)
+    expect(rust(s.state).levels.late).toBeUndefined()
+    expect(rust(s.state).openedChests).toEqual([])
+    expect(rust(s.state).mistakes['late/l1/q']).toBeUndefined()
+    expect(rust(s.state).concepts.intro).toBeDefined()
+    expect(rust(s.state).concepts['var.let']).toBeUndefined()
     expect(s.state.xp).toBe(before.xp)
     expect(s.state.gems).toBe(before.gems)
     expect(s.state.last).toEqual(before.last)
@@ -102,7 +104,7 @@ describe('progress', () => {
     expect(fold(s.log)).toEqual(s.state)
 
     s.run(completeLesson(s.state, lesson({ levelId: 'late' }), ctx(T0 + 3000)))
-    expect(s.state.levels.late?.lessons).toBe(1)
+    expect(rust(s.state).levels.late?.lessons).toBe(1)
   })
 
   it('live state equals a replay of the log, across gaps, freezes, loss and repair', () => {
@@ -184,39 +186,39 @@ describe('progress', () => {
     it('moves concepts up a Leitner box on all-correct and resets on a miss', () => {
       const s = session()
       s.run(completeLesson(s.state, lesson({ results: [r('a', ['c.x'], true), r('b', ['c.x', 'c.y'], true), r('c', ['c.y'], false)] }), ctx(T0)))
-      expect(s.state.concepts['c.x']).toEqual({ box: 1, due: '2026-10-02', correct: 2, incorrect: 0 })
-      expect(s.state.concepts['c.y']).toEqual({ box: 0, due: '2026-10-01', correct: 1, incorrect: 1 })
+      expect(rust(s.state).concepts['c.x']).toEqual({ box: 1, due: '2026-10-02', correct: 2, incorrect: 0 })
+      expect(rust(s.state).concepts['c.y']).toEqual({ box: 0, due: '2026-10-01', correct: 1, incorrect: 1 })
       s.run(completePractice(s.state, 'smart', [r('a', ['c.x'], true)], ctx(T0 + DAY)))
-      expect(s.state.concepts['c.x']).toMatchObject({ box: 2, due: '2026-10-04' })
-      expect(s.state.concepts['c.y']).toMatchObject({ box: 0 }) // untouched: not in the results
+      expect(rust(s.state).concepts['c.x']).toMatchObject({ box: 2, due: '2026-10-04' })
+      expect(rust(s.state).concepts['c.y']).toMatchObject({ box: 0 }) // untouched: not in the results
       // Right again before it's due: no promotion, due date kept.
       s.run(completePractice(s.state, 'smart', [r('a', ['c.x'], true)], ctx(T0 + 2 * DAY)))
-      expect(s.state.concepts['c.x']).toMatchObject({ box: 2, due: '2026-10-04', correct: 4 })
+      expect(rust(s.state).concepts['c.x']).toMatchObject({ box: 2, due: '2026-10-04', correct: 4 })
       // Reviewed on each due date, it climbs to box 6 and stays there.
       const dayOf = (date: string) => (Date.parse(date) - Date.parse('2026-10-01')) / DAY
-      for (let i = 0; i < 5; i++) s.run(completePractice(s.state, 'smart', [r('a', ['c.x'], true)], ctx(T0 + dayOf(s.state.concepts['c.x']!.due) * DAY)))
-      expect(s.state.concepts['c.x']?.box).toBe(6)
-      const late = dayOf(s.state.concepts['c.x']!.due)
+      for (let i = 0; i < 5; i++) s.run(completePractice(s.state, 'smart', [r('a', ['c.x'], true)], ctx(T0 + dayOf(rust(s.state).concepts['c.x']!.due) * DAY)))
+      expect(rust(s.state).concepts['c.x']?.box).toBe(6)
+      const late = dayOf(rust(s.state).concepts['c.x']!.due)
       s.run(completePractice(s.state, 'smart', [r('a', ['c.x'], false)], ctx(T0 + (late - 3) * DAY)))
-      expect(s.state.concepts['c.x']).toMatchObject({ box: 0 }) // a miss resets even before it's due
+      expect(rust(s.state).concepts['c.x']).toMatchObject({ box: 0 }) // a miss resets even before it's due
       expect(fold(s.log)).toEqual(s.state)
     })
 
     it('tracks unresolved mistakes, capped at the latest 50, and folds old events without results', () => {
       const s = session()
       s.run(completeLesson(s.state, lesson({ results: [r('a', ['c.x'], false), r('b', ['c.x'], false)] }), ctx(T0)))
-      expect(Object.keys(s.state.mistakes)).toEqual(['a', 'b'])
+      expect(Object.keys(rust(s.state).mistakes)).toEqual(['a', 'b'])
       s.run(completePractice(s.state, 'mistakes', [r('a', ['c.x'], true)], ctx(T0 + 1000)))
-      expect(Object.keys(s.state.mistakes)).toEqual(['b'])
+      expect(Object.keys(rust(s.state).mistakes)).toEqual(['b'])
       const many = Array.from({ length: 60 }, (_, i) => r(`m${i}`, ['c.x'], false))
       s.run(completePractice(s.state, 'smart', many, ctx(T0 + 2000)))
-      expect(Object.keys(s.state.mistakes)).toHaveLength(50)
-      expect(s.state.mistakes.m59).toBeDefined()
-      expect(s.state.mistakes.m9).toBeUndefined()
+      expect(Object.keys(rust(s.state).mistakes)).toHaveLength(50)
+      expect(rust(s.state).mistakes.m59).toBeDefined()
+      expect(rust(s.state).mistakes.m9).toBeUndefined()
 
       const old = completeLesson(initialProgress(), lesson(), ctx(T0)).events
       delete (old[0] as { payload: { results?: unknown } }).payload.results
-      expect(fold(old).concepts).toEqual({})
+      expect(rust(fold(old)).concepts).toEqual({})
     })
 
     it('practice earns 10 XP, counts for the streak, never costs hearts and refills one', () => {
@@ -235,17 +237,17 @@ describe('progress', () => {
     const before = s.state
     const payload = { source: 'placement' as const, levels: [{ id: 'a', lessons: 1 }, { id: 'b', lessons: 3 }, { id: 'c', lessons: 2 }], chests: ['u.chest-1'] }
     s.run(completePlacement(s.state, payload, ctx(T0 + 60_000)))
-    expect(s.state.levels.b).toMatchObject({ lessons: 3, viaPlacement: true })
-    expect(s.state.levels.a).toBe(before.levels.a) // already at least that far
+    expect(rust(s.state).levels.b).toMatchObject({ lessons: 3, viaPlacement: true })
+    expect(rust(s.state).levels.a).toBe(rust(before).levels.a) // already at least that far
     s.run(completeLesson(s.state, lesson({ levelId: 'c', lessonId: 'l2' }), ctx(T0 + 120_000)))
-    expect(s.state.levels.c!.viaPlacement).toBeUndefined() // playing it for real clears the flag
-    expect(s.state.openedChests).toEqual(['u.chest-1'])
+    expect(rust(s.state).levels.c!.viaPlacement).toBeUndefined() // playing it for real clears the flag
+    expect(rust(s.state).openedChests).toEqual(['u.chest-1'])
     expect(s.state.xp).toBe(before.xp + 15)
     expect(s.state.perfectLessons).toBe(before.perfectLessons + 1)
     expect(s.state.streak.currentStreak).toBe(1)
 
     s.run(completePlacement(s.state, { ...payload, levels: [{ id: 'b', lessons: 1 }] }, ctx(T0 + 180_000)))
-    expect(s.state.levels.b!.lessons).toBe(3)
+    expect(rust(s.state).levels.b!.lessons).toBe(3)
     expect(fold(s.log)).toEqual(s.state)
   })
 
@@ -257,4 +259,47 @@ describe('progress', () => {
     s.run(completeLesson(s.state, lesson({ levelId: BEGINNER_FINAL, checkpoint: true }), ctx(T0 + 2000)))
     expect(s.state.achievements['rustacean-initiate']).toBeDefined()
   })
+
+  it('folds a log from before topics (no course on events) into the Rust course, unchanged', () => {
+    const s = session()
+    s.run(completeLesson(s.state, lesson({ results: [{ ref: 's.u.a/l1/q', concepts: ['c.x'], ok: false }] }), ctx(T0)))
+    s.run(openChest(s.state, 's.u.chest-2', ctx(T0 + 1000)))
+    s.run(completePlacement(s.state, { source: 'jump', levels: [{ id: 's.u.b', lessons: 2 }], chests: ['s.u.chest-4'] }, ctx(T0 + 2000)))
+    s.run(completePractice(s.state, 'smart', [{ ref: 's.u.a/l1/r', concepts: ['c.y'], ok: true }], ctx(T0 + DAY)))
+    // A pre-topics log is the same events without `course`.
+    const v1 = s.log.map((e) => {
+      const { course: _c, ...payload } = e.payload as { course?: string }
+      return { ...e, payload } as DomainEvent
+    })
+    expect(JSON.stringify(v1)).not.toContain('"course"')
+    const old = fold(v1)
+    expect(old).toEqual(s.state)
+    expect(Object.keys(old.courses)).toEqual(['rust'])
+    expect(rust(old).levels['s.u.a']).toMatchObject({ lessons: 1 })
+    expect(rust(old).levels['s.u.b']).toMatchObject({ lessons: 2, viaPlacement: true })
+    expect(rust(old).openedChests).toEqual(['s.u.chest-2', 's.u.chest-4'])
+    expect(Object.keys(rust(old).mistakes)).toEqual(['s.u.a/l1/q'])
+    expect(Object.keys(rust(old).concepts).sort()).toEqual(['c.x', 'c.y'])
+    expect(rust(old).xp).toBe(old.xp)
+  })
+
+  it('keeps two courses apart but shares the streak, XP total, gems and hearts', () => {
+    const s = session()
+    const bash = (now: number) => ctx(now, { course: 'bash', courseAchievements: [] })
+    s.run(completeLesson(s.state, lesson({ levelId: 'x.y.z', results: [{ ref: 'x.y.z/l1/q', concepts: ['c.x'], ok: false }] }), ctx(T0)))
+    s.run(completeLesson(s.state, lesson({ levelId: 'x.y.z' }), bash(T0 + DAY)))
+    s.run(openChest(s.state, 'x.y.chest-2', bash(T0 + DAY + 1000)))
+    expect(s.state.streak.currentStreak).toBe(2) // a lesson in each course on consecutive days
+    expect(rust(s.state).levels['x.y.z']).toMatchObject({ lessons: 1 })
+    expect(courseProgress(s.state, 'bash').levels['x.y.z']).toMatchObject({ lessons: 1 })
+    expect(Object.keys(rust(s.state).mistakes)).toEqual(['x.y.z/l1/q'])
+    expect(courseProgress(s.state, 'bash').mistakes).toEqual({})
+    expect(rust(s.state).openedChests).toEqual([])
+    expect(courseProgress(s.state, 'bash').openedChests).toEqual(['x.y.chest-2'])
+    expect(s.state.xp).toBe(rust(s.state).xp + courseProgress(s.state, 'bash').xp)
+    // The same chest id in the other course is still closed.
+    expect(openChest(s.state, 'x.y.chest-2', ctx(T0 + DAY + 2000)).gems).toBeGreaterThan(0)
+    expect(fold(s.log)).toEqual(s.state)
+  })
 })
+

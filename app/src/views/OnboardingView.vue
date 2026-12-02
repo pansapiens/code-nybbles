@@ -3,7 +3,13 @@
     <template v-if="step === 'welcome'">
       <h1>Welcome to Code Nybbles</h1>
       <p>{{ topic.text('intro') }}</p>
-      <DuoButton block @click="step = 'experience'">Get started</DuoButton>
+      <DuoButton block @click="step = topic.multi ? 'topic' : 'experience'">Get started</DuoButton>
+    </template>
+
+    <template v-else-if="step === 'topic'">
+      <h1>What do you want to learn?</h1>
+      <DuoButton v-for="t in choices" :key="t.id" block variant="secondary" @click="chooseTopic(t.id)">{{ t.title }}</DuoButton>
+      <DuoButton v-if="add" block variant="ghost" @click="router.back()">Cancel</DuoButton>
     </template>
 
     <template v-else-if="step === 'experience'">
@@ -45,13 +51,14 @@
 </template>
 
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import AnswerTile from '@/components/AnswerTile.vue'
 import DuoButton from '@/components/DuoButton.vue'
 import { loadCourse } from '@/content/loader'
 import { unitNodes } from '@/domain/path'
 import { DAILY_GOALS } from '@/domain/progress'
+import type { Experience } from '@/db/schema'
 import { useProgressStore } from '@/stores/progress'
 import { useTopicStore } from '@/stores/topic'
 
@@ -63,26 +70,46 @@ const EXPERIENCE = [
 const topic = useTopicStore()
 void topic.load()
 
+/** `add`: "Add a course" from the course switcher; only the course questions, not the first-launch ones. */
+const props = defineProps<{ add?: boolean }>()
 const router = useRouter()
 const game = useProgressStore()
 void game.load()
-const step = ref<'welcome' | 'experience' | 'goal' | 'reminder' | 'placement'>('welcome')
+const step = ref<'welcome' | 'topic' | 'experience' | 'goal' | 'reminder' | 'placement'>(props.add ? 'topic' : 'welcome')
 const reminder = ref('')
+const experience = ref<Experience>('new')
+/** Adding a course offers the topics not started yet; first launch offers them all. */
+const choices = computed(() => topic.topics.filter((t) => !props.add || !game.profile?.courses?.[t.id]))
 
-async function chooseExperience(experience: (typeof EXPERIENCE)[number]['value']) {
-  await game.saveProfile({ experience })
-  step.value = 'goal'
+async function chooseTopic(id: string) {
+  await topic.switchTo(id)
+  step.value = 'experience'
+}
+
+async function chooseExperience(e: Experience) {
+  experience.value = e
+  await topic.load()
+  // Plain objects: IndexedDB can't store Vue's reactive proxies.
+  const courses = { ...JSON.parse(JSON.stringify(game.profile?.courses ?? {})), [topic.activeId!]: { experience: e, addedAt: Date.now() } }
+  await game.saveProfile({ courses })
+  if (props.add) await placementOrFinish()
+  else step.value = 'goal'
 }
 
 async function setReminder(time: string) {
   if (time) await game.saveProfile({ reminderTime: time })
-  if (game.profile?.experience === 'new') await finish()
+  await placementOrFinish()
+}
+
+/** A placement test needs something to skip to: a learner who knows some, and a course of 2+ sections. */
+async function placementOrFinish() {
+  if (experience.value === 'new' || !topic.hasPlacement) await finish()
   else step.value = 'placement'
 }
 
 /** Marks onboarding done, then goes to `to`, or straight into the first lesson. */
 async function finish(to?: string) {
-  await game.saveProfile({ onboardedAt: Date.now() })
+  if (!props.add) await game.saveProfile({ onboardedAt: Date.now() })
   void navigator.storage?.persist?.() // makes eviction of IndexedDB less likely (plans/01 §5)
   if (to) return void router.push(to)
   const first = (await loadCourse()).sections[0]!.units[0]!

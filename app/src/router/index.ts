@@ -40,6 +40,13 @@ const router = createRouter({
       component: () => import('@/views/OnboardingView.vue'),
       meta: { fullscreen: true },
     },
+    {
+      path: '/add-course',
+      name: 'add-course',
+      component: () => import('@/views/OnboardingView.vue'),
+      props: { add: true },
+      meta: { fullscreen: true },
+    },
     { path: '/placement', name: 'placement', component: () => import('@/views/LessonView.vue'), props: { mode: 'placement' }, meta: { fullscreen: true } },
     {
       path: '/jump/:levelId/:lessonId',
@@ -71,6 +78,7 @@ const TITLES: Record<string, string> = {
   guidebook: 'Guidebook',
   lesson: 'Lesson',
   onboarding: 'Welcome',
+  'add-course': 'Add a course',
   placement: 'Placement test',
   jump: 'Jump ahead',
   'not-found': 'Page not found',

@@ -4,7 +4,8 @@
     <AppNav />
     <div class="main">
       <TopHud class="hud-mobile" />
-      <RouterView />
+      <!-- Keyed by topic: switching course remounts the screen, so it loads that course's content. -->
+      <RouterView :key="topic.activeId" />
     </div>
     <aside class="rail stack" aria-label="Your progress">
       <TopHud />
@@ -53,7 +54,8 @@ import { useTopicStore } from '@/stores/topic'
 const route = useRoute()
 const router = useRouter()
 const progress = useProgressStore()
-void useTopicStore().load() // topic wording, colours and highlighting (plans/04 §6.1)
+const topic = useTopicStore()
+void topic.load() // topic wording, colours and highlighting (plans/04 §6.1)
 void progress.load()
 // registerType: 'prompt' -> never auto-reload; the user chooses when (plans/01 §5.3).
 // Native builds bundle the app, so there is no service worker or browser install prompt.

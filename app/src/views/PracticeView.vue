@@ -67,9 +67,9 @@ Promise.all([loadCourse(), game.load()])
   .catch((e) => (error.value = e instanceof Error ? e.message : String(e)))
 
 const pool = computed(() => exercisePool(sections.value))
-const smartCount = computed(() => planPractice('smart', game.state, pool.value, game.view.today).length)
-const due = computed(() => dueConcepts(game.state, pool.value, game.view.today))
-const mistakeCount = computed(() => reviewableMistakes(game.state, exercisePool(sections.value, true)).length)
+const smartCount = computed(() => planPractice('smart', game.course, pool.value, game.view.today).length)
+const due = computed(() => dueConcepts(game.course, pool.value, game.view.today))
+const mistakeCount = computed(() => reviewableMistakes(game.course, exercisePool(sections.value, true)).length)
 const smartNote = computed(() => {
   if (!smartCount.value) return 'Finish a lesson to unlock this.'
   return due.value ? `${due.value} ${due.value === 1 ? 'concept is' : 'concepts are'} due for review.` : 'Nothing is due, but you can still practise.'
@@ -79,7 +79,7 @@ const units = computed(() => sections.value.flatMap((s) => s.units))
 /** Code Reads on the path that are reached (current or done), in path order. */
 const codeReads = computed(() => {
   const nodes = units.value.flatMap((u) => unitNodes(u).map((n) => ({ ...n, level: u.levels[n.id] })))
-  const states = nodeStates(nodes, game.state)
+  const states = nodeStates(nodes, game.course)
   return nodes.flatMap((n, i) =>
     n.kind === 'code-read' && states[i] !== 'locked' ? [{ levelId: n.id, lessonId: n.level!.lessons[0]!.id, title: n.level!.title }] : [],
   )

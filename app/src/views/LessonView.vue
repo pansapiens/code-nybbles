@@ -164,7 +164,7 @@ onMounted(async () => {
     if (props.kind) {
       const [{ sections }] = await Promise.all([loadCourse(), game.load()])
       const pool = exercisePool(sections, props.kind === 'mistakes')
-      const items = planPractice(props.kind, game.state, pool, game.view.today, props.unitId)
+      const items = planPractice(props.kind, game.course, pool, game.view.today, props.unitId)
       if (!items.length) throw new Error("There's nothing to practise yet. Finish a lesson first.")
       for (const i of pool) {
         exercises.set(i.ref, i.ex)
@@ -189,9 +189,9 @@ onMounted(async () => {
     const lesson = level?.lessons.find((l) => l.id === props.lessonId)
     if (!level || !lesson) throw new Error(`There's no lesson ${props.levelId}/${props.lessonId}.`)
     checkpoint.value = found!.checkpoint
-    newLesson.value = (game.state.levels[level.id]?.lessons ?? 0) < level.lessons.length
+    newLesson.value = (game.course.levels[level.id]?.lessons ?? 0) < level.lessons.length
     if (level.build)
-      build.value = newLesson.value && (game.state.levels[level.id]?.lessons ?? 0) + 1 >= level.lessons.length ? 'final' : 'step'
+      build.value = newLesson.value && (game.course.levels[level.id]?.lessons ?? 0) + 1 >= level.lessons.length ? 'final' : 'step'
     if (heartsApply.value && game.view.hearts === 0) outOfHearts.value = true
     lesson.exercises.forEach((ex, i) => {
       exercises.set(`${level.id}/${lesson.id}/${ex.id}`, ex)

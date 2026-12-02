@@ -14,8 +14,15 @@ async function getJson<T>(file: string): Promise<T> {
 let topics: Promise<TopicEntry[]> | undefined
 export const loadTopics = () => (topics ??= getJson<TopicEntry[]>('topics.json'))
 
-/** The topic the learner is on. Only one topic is built for now, so it is the first. */
-export const activeTopicId = async () => (await loadTopics())[0]!.id
+/** The learner's chosen topic (plans/04 §6.1); included in backups. */
+export const TOPIC_KEY = 'code-nybbles:topic'
+
+/** The topic the learner is on: the stored choice if this build has it, otherwise the build's first topic. */
+export async function activeTopicId() {
+  const topics = await loadTopics()
+  const stored = localStorage.getItem(TOPIC_KEY)
+  return topics.find((t) => t.id === stored)?.id ?? topics[0]!.id
+}
 
 const manifests = new Map<string, Promise<ContentManifest>>()
 export async function loadManifest(topicId?: string): Promise<ContentManifest> {

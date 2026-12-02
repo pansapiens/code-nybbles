@@ -1,6 +1,6 @@
 import Dexie, { type Table } from 'dexie'
 import type { LocalDate } from '@/domain/dates'
-import type { DailyGoal, DomainEvent, Progress } from '@/domain/progress'
+import { type DailyGoal, type DomainEvent, LEGACY_COURSE, type Progress } from '@/domain/progress'
 
 /** Append-only source of truth, designed for v2 sync (plans/01 §6, §9.4). Never mutated. */
 export type ActivityEvent = DomainEvent & {
@@ -13,15 +13,28 @@ export type ActivityEvent = DomainEvent & {
 export type Experience = 'new' | 'related' | 'some'
 const OLD_EXPERIENCE: Record<string, Experience> = { 'other-lang': 'related', 'some-rust': 'some' }
 export const migrateExperience = (e: string): Experience => OLD_EXPERIENCE[e] ?? (e as Experience)
-/** Every value a stored profile or backup may hold. */
-export const STORED_EXPERIENCE = ['new', 'related', 'some', 'other-lang', 'some-rust'] as const
+
+export interface CourseStart {
+  experience: Experience
+  addedAt: number
+}
+
+/** A profile from before plans/04 has one top-level `experience`, for the only course there was. */
+export function migrateProfile<P extends { experience?: string; courses?: Record<string, CourseStart>; createdAt: number }>(p: P): P {
+  if (p.courses) return p
+  const { experience, ...rest } = p
+  return { ...rest, courses: experience ? { [LEGACY_COURSE]: { experience: migrateExperience(experience), addedAt: p.createdAt } } : {} } as P
+}
 
 export interface Profile {
   id: 'me'
   createdAt: number
   deviceId: string
   displayName?: string
-  experience: Experience
+  /** Before plans/04: the experience for the only course. Read through `migrateProfile`. */
+  experience?: string
+  /** The courses (topics) the learner has started, with what they knew at the start. */
+  courses?: Record<string, CourseStart>
   dailyGoalXp: DailyGoal
   reminderTime?: string // 'HH:mm'
   /** Set when the first-launch onboarding finishes (or is abandoned for the placement test). */

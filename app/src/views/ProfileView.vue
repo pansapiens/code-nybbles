@@ -13,6 +13,15 @@
       <div class="stat"><AppIcon name="flame" class="flame" /><strong>{{ game.view.streak.longestStreak }}</strong><span>Longest streak</span></div>
     </div>
 
+    <template v-if="topic.multi">
+      <h2>Courses</h2>
+      <ul class="courses">
+        <li v-for="t in topic.topics.filter((x) => game.state.courses[x.id])" :key="t.id">
+          <strong>{{ t.title }}</strong> {{ game.state.courses[t.id]!.xp }} XP
+        </li>
+      </ul>
+    </template>
+
     <h2>Last 7 days</h2>
     <ol class="chart" aria-label="XP per day, last 7 days">
       <li v-for="d in week" :key="d.date" :aria-label="`${d.label}: ${d.xp} XP`">
@@ -52,7 +61,7 @@ const achievements = computed(() => [...ACHIEVEMENTS, ...topic.achievements])
 const joined = computed(() =>
   new Date(game.profile!.createdAt).toLocaleDateString(undefined, { month: 'long', year: 'numeric' }),
 )
-const lessons = computed(() => Object.values(game.state.levels).reduce((n, l) => n + l.lessons, 0))
+const lessons = computed(() => Object.values(game.state.courses).flatMap((c) => Object.values(c.levels)).reduce((n, l) => n + l.lessons, 0))
 const week = computed(() =>
   Array.from({ length: 7 }, (_, i) => {
     const date = addDays(game.view.today, i - 6)
@@ -64,6 +73,10 @@ const maxXp = computed(() => Math.max(game.dailyGoal, ...week.value.map((d) => d
 </script>
 
 <style scoped>
+.courses {
+  margin: 0;
+  padding-left: var(--s-4);
+}
 .head {
   display: flex;
   align-items: center;

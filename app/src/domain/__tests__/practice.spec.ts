@@ -1,6 +1,6 @@
 import type { CompiledExercise, CompiledSection } from '@code-nybbles/content-build/schema'
 import { describe, expect, it } from 'vitest'
-import { initialProgress, type Progress } from '../progress'
+import { type CourseProgress, emptyCourse } from '../progress'
 import { exercisePool, type PoolItem, planPractice, reviewableMistakes } from '../practice'
 
 const TODAY = '2026-10-10'
@@ -18,8 +18,8 @@ const pool = [
   item('lv2', 0, 'c1', ['c.c'], 'u2'),
   item('lv3', 0, 'locked', ['c.d']), // level never started
 ]
-const progress = (): Progress => {
-  const p = initialProgress()
+const progress = (): CourseProgress => {
+  const p = emptyCourse()
   for (const id of ['lv1', 'lv2']) p.levels[id] = { lessons: 1, bestAccuracy: 1, firstCompletedAt: 0 }
   return p
 }
@@ -54,7 +54,7 @@ describe('planPractice', () => {
   })
 
   it('has nothing to practise before any lesson is done', () => {
-    expect(planPractice('smart', initialProgress(), pool, TODAY)).toEqual([])
+    expect(planPractice('smart', emptyCourse(), pool, TODAY)).toEqual([])
   })
 
   it('keeps Code Reads out of smart practice and includes them, with their program, for mistakes', () => {
@@ -91,7 +91,7 @@ describe('planPractice', () => {
     expect(withReads[0]).toMatchObject({ program: { lang: 'rust', source: 'fn main() {}\n' }, reveal: 1 })
     expect(withReads[1]).toMatchObject({ reveal: 2 })
     expect(withReads[1]!.program).toBe(withReads[0]!.program)
-    const p = initialProgress()
+    const p = emptyCourse()
     p.mistakes = { 'u.read/read/q2': { at: 1 } }
     expect(reviewableMistakes(p, exercisePool(sections))).toEqual([])
     expect(planPractice('mistakes', p, withReads, TODAY)).toEqual(['u.read/read/q2'])

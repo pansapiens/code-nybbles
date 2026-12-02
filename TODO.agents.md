@@ -399,7 +399,9 @@ also works. CI doesn't need either.
   on read); guard test `src/__tests__/topic-neutral.spec.ts`. Deviations from 04: reminders and the global
   streak/time-of-day achievements use generic wording (streak is shared across topics); runner hosts live in
   `code-runner.ts` `RUNNERS`, not topic.yaml; palette colour `rust` renamed `copper`
-- [ ] Phase 4: per-course progress, backup v2, topic switcher
+- [x] Phase 4: per-course progress (`Progress.courses`, events carry `course`, unstamped events fold into `rust`,
+  `DERIVED_VERSION` 4); backup v2 (v1 imports map `experience` to `courses.rust`); course switcher in TopHud
+  (hidden with one topic), `/add-course`, onboarding topic step; placement hidden for one-section courses
 - [ ] Phase 5: Brain Nybbles flavour, Bash adapter and `topics/bash/`
 
 ## Mascot (separate design task, 01 §4.6)

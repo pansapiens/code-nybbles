@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
 import { nextLesson, nodeStates, type PathNode, rewindChoices } from '../path'
-import { initialProgress } from '../progress'
+import { emptyCourse } from '../progress'
 
 it('opens nodes in order and cycles replays', () => {
   const nodes: PathNode[] = [
@@ -8,7 +8,7 @@ it('opens nodes in order and cycles replays', () => {
     { id: 'u.chest-2', kind: 'chest' },
     { id: 'b', kind: 'checkpoint', lessons: 1 },
   ]
-  const p = initialProgress()
+  const p = emptyCourse()
   expect(nodeStates(nodes, p)).toEqual(['current', 'locked', 'locked'])
   p.levels.a = { lessons: 1, bestAccuracy: 1, firstCompletedAt: 0 }
   expect(nodeStates(nodes, p)).toEqual(['current', 'locked', 'locked'])
@@ -42,7 +42,7 @@ it('treats a practice node as open once reached, without gating what follows', (
     { id: 'u.practice-2', kind: 'practice' },
     { id: 'b', kind: 'level', lessons: 1 },
   ]
-  const p = initialProgress()
+  const p = emptyCourse()
   expect(nodeStates(nodes, p)).toEqual(['current', 'locked', 'locked'])
   p.levels.a = { lessons: 1, bestAccuracy: 1, firstCompletedAt: 0 }
   expect(nodeStates(nodes, p)).toEqual(['done', 'done', 'current'])

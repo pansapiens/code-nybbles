@@ -3,7 +3,7 @@ import type { CompiledExercise, CompiledLevel, CompiledSection } from '@code-nyb
 import { shuffledIndices } from '@/exercises/shuffle'
 import type { LocalDate } from './dates'
 import type { ExerciseRef } from './lesson-planner'
-import type { Progress } from './progress'
+import type { CourseProgress } from './progress'
 
 export type PracticeKind = 'smart' | 'mistakes' | 'unit'
 
@@ -53,7 +53,7 @@ export function exercisePool(sections: CompiledSection[], codeReads = false): Po
 }
 
 /** Unresolved mistakes that still exist in the content, newest first. */
-export function reviewableMistakes(p: Progress, pool: PoolItem[]): ExerciseRef[] {
+export function reviewableMistakes(p: CourseProgress, pool: PoolItem[]): ExerciseRef[] {
   const known = new Set(pool.map((i) => i.ref))
   return Object.entries(p.mistakes)
     .reverse() // insertion order is recency; the stable sort keeps that for equal timestamps
@@ -63,7 +63,7 @@ export function reviewableMistakes(p: Progress, pool: PoolItem[]): ExerciseRef[]
 }
 
 /** Practisable exercises per concept, from lessons the learner has done. */
-function candidates(p: Progress, pool: PoolItem[], unitId?: string) {
+function candidates(p: CourseProgress, pool: PoolItem[], unitId?: string) {
   const byConcept = new Map<string, ExerciseRef[]>()
   for (const i of pool) {
     const done = p.levels[i.levelId]?.lessons ?? 0
@@ -74,13 +74,13 @@ function candidates(p: Progress, pool: PoolItem[], unitId?: string) {
 }
 
 /** Concepts due for review (in a box, due on or before `today`) among the practisable ones. */
-export function dueConcepts(p: Progress, pool: PoolItem[], today: LocalDate): number {
+export function dueConcepts(p: CourseProgress, pool: PoolItem[], today: LocalDate): number {
   return [...candidates(p, pool).keys()].filter((c) => p.concepts[c] && p.concepts[c].due <= today).length
 }
 
 export function planPractice(
   kind: PracticeKind,
-  p: Progress,
+  p: CourseProgress,
   pool: PoolItem[],
   today: LocalDate,
   unitId?: string,

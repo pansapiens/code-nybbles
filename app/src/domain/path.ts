@@ -1,6 +1,6 @@
 /** Learning path locking (plans/01 §4.3.2): everything before the first unfinished node is open. */
 import type { CompiledUnit } from '@code-nybbles/content-build/schema'
-import type { Progress } from './progress'
+import type { CourseProgress } from './progress'
 
 export interface PathNode {
   id: string
@@ -17,14 +17,14 @@ export function unitNodes(u: CompiledUnit): PathNode[] {
   )
 }
 
-export function isDone(n: PathNode, p: Progress): boolean {
+export function isDone(n: PathNode, p: CourseProgress): boolean {
   if (n.kind === 'practice') return true // never gates the path: open once reached, like a chest that can be reopened
   if (n.kind === 'chest') return p.openedChests.includes(n.id)
   return (p.levels[n.id]?.lessons ?? 0) >= (n.lessons ?? 1)
 }
 
 /** Nodes in course order -> state per node. Done nodes stay replayable; only the first unfinished is current. */
-export function nodeStates(nodes: PathNode[], p: Progress): NodeState[] {
+export function nodeStates(nodes: PathNode[], p: CourseProgress): NodeState[] {
   let seenCurrent = false
   return nodes.map((n) => {
     if (!seenCurrent && isDone(n, p)) return 'done'
@@ -35,7 +35,7 @@ export function nodeStates(nodes: PathNode[], p: Progress): NodeState[] {
 }
 
 /** Index of the lesson to play next in a level (replays cycle through the lessons once complete). */
-export const nextLesson = (n: PathNode, p: Progress) => (p.levels[n.id]?.lessons ?? 0) % (n.lessons ?? 1)
+export const nextLesson = (n: PathNode, p: CourseProgress) => (p.levels[n.id]?.lessons ?? 0) % (n.lessons ?? 1)
 
 export interface RewindChoice {
   unitId: string

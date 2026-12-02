@@ -47,6 +47,8 @@ export type EventBody =
   | {
       type: 'lesson_completed'
       payload: {
+        /** The topic (plans/04 §7.2). Absent on events from before topics: LEGACY_COURSE. */
+        course?: string
         levelId: string
         lessonId: string
         checkpoint: boolean
@@ -65,13 +67,15 @@ export type EventBody =
         results?: AnswerResult[]
       }
     }
-  | { type: 'practice_completed'; payload: { kind: 'smart' | 'mistakes' | 'unit'; xp: number; results: AnswerResult[] } }
+  | { type: 'practice_completed'; payload: { course?: string; kind: 'smart' | 'mistakes' | 'unit'; xp: number; results: AnswerResult[] } }
   | {
       type: 'gems_awarded'
       payload: {
         gems: number
         reason: 'perfect-lesson' | 'checkpoint' | 'daily-goal' | 'path-chest' | 'milestone' | 'achievement'
         ref?: string
+        /** Set on path chests, which belong to a course. */
+        course?: string
       }
     }
   | { type: 'gems_spent'; payload: { gems: number; item: ShopItem } }
@@ -82,6 +86,7 @@ export type EventBody =
 
 /** Clears path progress from one unit through the end of the course. XP, gems and the streak stay. */
 export type RewindPayload = {
+  course?: string
   unitId: string
   levelIds: string[]
   chestIds: string[]
@@ -90,6 +95,7 @@ export type RewindPayload = {
 
 /** Levels (with their lesson counts) and chests skipped by the placement test or a "Jump here" checkpoint. */
 export type PlacementPayload = { // a type, not an interface, so it fits the backup schema's Record payload
+  course?: string
   source: 'placement' | 'jump'
   levels: { id: string; lessons: number }[]
   chests: string[]
@@ -130,22 +136,50 @@ const BOX_DAYS = [1, 2, 4, 8, 16, 32]
 /** ponytail: the log keeps every mistake but the derived state only the latest 50; a longer queue needs paging in the UI. */
 const MAX_MISTAKES = 50
 
+/**
+ * One course's (topic's) state (plans/04 §7.1). Level, chest, exercise and concept ids are only unique within a
+ * course, so each course keeps its own.
+ */
+export interface CourseProgress {
+  levels: Record<string, LevelStats>
+  openedChests: string[]
+  concepts: Record<string, ConceptStrength>
+  /** Exercise refs last answered wrongly and not yet answered right, oldest first. */
+  mistakes: Record<string, { at: number }>
+  /** XP earned in this course; `Progress.xp` is the total. */
+  xp: number
+}
+
+/** Streak, gems, hearts, daily XP and achievements are shared by every course, as in Duolingo. */
 export interface Progress {
   streak: StreakState
   xp: number
   gems: number
   hearts: { count: number; updatedAt: number }
   daily: Record<LocalDate, { xp: number; sessions: number; chest?: boolean }>
-  levels: Record<string, LevelStats>
-  openedChests: string[]
   achievements: Record<string, number>
   perfectLessons: number
   checkpointsPassed: number
-  concepts: Record<string, ConceptStrength>
-  /** Exercise refs last answered wrongly and not yet answered right, oldest first. */
-  mistakes: Record<string, { at: number }>
+  courses: Record<string, CourseProgress>
   /** The last event folded in; used for timezone-travel forgiveness. */
   last?: { ts: number; tz: string; localDate: LocalDate }
+}
+
+/** Every event from before topics (plans/04) belongs to the first course. */
+export const LEGACY_COURSE = 'rust'
+
+export const emptyCourse = (): CourseProgress => ({ levels: {}, openedChests: [], concepts: {}, mistakes: {}, xp: 0 })
+const NO_COURSE: CourseProgress = Object.freeze(emptyCourse())
+
+/** A course's state, empty for a course not started. Read-only. */
+export const courseProgress = (p: Progress, course: string): CourseProgress => p.courses[course] ?? NO_COURSE
+
+/** Copy-on-write: a fresh copy of one course's state, put into `s` (itself a fresh copy). */
+function editCourse(s: Progress, course: string | undefined): CourseProgress {
+  const id = course ?? LEGACY_COURSE
+  const c = { ...(s.courses[id] ?? emptyCourse()) }
+  s.courses = { ...s.courses, [id]: c }
+  return c
 }
 
 export function initialProgress(): Progress {
@@ -155,13 +189,10 @@ export function initialProgress(): Progress {
     gems: 0,
     hearts: { count: MAX_HEARTS, updatedAt: 0 },
     daily: {},
-    levels: {},
-    openedChests: [],
     achievements: {},
     perfectLessons: 0,
     checkpointsPassed: 0,
-    concepts: {},
-    mistakes: {},
+    courses: {},
   }
 }
 
@@ -181,7 +212,7 @@ function loseHeart(h: Progress['hearts'], now: number): Progress['hearts'] {
 
 // ---- Concept strength and mistakes (plans/01 §3.11) ----
 
-function applyResults(s: Progress, results: AnswerResult[], ev: DomainEvent) {
+function applyResults(s: CourseProgress, results: AnswerResult[], ev: DomainEvent) {
   const byConcept = new Map<string, boolean[]>()
   const mistakes = { ...s.mistakes }
   for (const r of results) {
@@ -230,13 +261,13 @@ function applyRewind(p: Progress, payload: RewindPayload): Progress {
   const levels = new Set(payload.levelIds)
   const chests = new Set(payload.chestIds)
   const concepts = new Set(payload.conceptIds)
-  return {
-    ...p,
-    levels: Object.fromEntries(Object.entries(p.levels).filter(([id]) => !levels.has(id))),
-    openedChests: p.openedChests.filter((id) => !chests.has(id)),
-    mistakes: Object.fromEntries(Object.entries(p.mistakes).filter(([ref]) => !levels.has(ref.split('/')[0] ?? ''))),
-    concepts: Object.fromEntries(Object.entries(p.concepts).filter(([id]) => !concepts.has(id))),
-  }
+  const s = { ...p }
+  const c = editCourse(s, payload.course)
+  c.levels = Object.fromEntries(Object.entries(c.levels).filter(([id]) => !levels.has(id)))
+  c.openedChests = c.openedChests.filter((id) => !chests.has(id))
+  c.mistakes = Object.fromEntries(Object.entries(c.mistakes).filter(([ref]) => !levels.has(ref.split('/')[0] ?? '')))
+  c.concepts = Object.fromEntries(Object.entries(c.concepts).filter(([id]) => !concepts.has(id)))
+  return s
 }
 
 function settle(p: Progress, at: { ts: number; tz: string; localDate: LocalDate }) {
@@ -257,9 +288,10 @@ export function apply(p: Progress, ev: DomainEvent): { state: Progress; notices:
   switch (ev.type) {
     case 'lesson_completed': {
       const { levelId, xp, accuracy, mistakes, checkpoint, hinted } = ev.payload
-      const prev = s.levels[levelId]
-      s.levels = {
-        ...s.levels,
+      const c = editCourse(s, ev.payload.course)
+      const prev = c.levels[levelId]
+      c.levels = {
+        ...c.levels,
         [levelId]: {
           lessons: (prev?.lessons ?? 0) + 1,
           bestAccuracy: Math.max(prev?.bestAccuracy ?? 0, accuracy),
@@ -267,6 +299,7 @@ export function apply(p: Progress, ev: DomainEvent): { state: Progress; notices:
         },
       }
       s.xp += xp
+      c.xp += xp
       day.xp += xp
       day.sessions += 1
       if (!mistakes && !hinted) s.perfectLessons += 1
@@ -274,11 +307,13 @@ export function apply(p: Progress, ev: DomainEvent): { state: Progress; notices:
       const st = onSessionCompleted(s.streak, ev.localDate)
       s.streak = st.state
       notices.push(...st.events)
-      applyResults(s, ev.payload.results ?? [], ev)
+      applyResults(c, ev.payload.results ?? [], ev)
       break
     }
     case 'practice_completed': {
+      const c = editCourse(s, ev.payload.course)
       s.xp += ev.payload.xp
+      c.xp += ev.payload.xp
       day.xp += ev.payload.xp
       day.sessions += 1
       // Practice never costs hearts and always gives one back (plans/01 §3.8); regen progress is kept.
@@ -287,24 +322,28 @@ export function apply(p: Progress, ev: DomainEvent): { state: Progress; notices:
       const st = onSessionCompleted(s.streak, ev.localDate)
       s.streak = st.state
       notices.push(...st.events)
-      applyResults(s, ev.payload.results, ev)
+      applyResults(c, ev.payload.results, ev)
       break
     }
     case 'gems_awarded':
       s.gems += ev.payload.gems
       if (ev.payload.reason === 'daily-goal') day.chest = true
-      if (ev.payload.reason === 'path-chest' && ev.payload.ref) s.openedChests = [...s.openedChests, ev.payload.ref]
+      if (ev.payload.reason === 'path-chest' && ev.payload.ref) {
+        const c = editCourse(s, ev.payload.course)
+        c.openedChests = [...c.openedChests, ev.payload.ref]
+      }
       notices.push({ type: 'gems', gems: ev.payload.gems, reason: ev.payload.reason })
       break
     case 'placement_completed': {
       // No XP, gems, achievements, session or streak: skipped content isn't earned. Never lowers progress.
-      s.levels = { ...s.levels }
+      const c = editCourse(s, ev.payload.course)
+      c.levels = { ...c.levels }
       for (const { id, lessons } of ev.payload.levels) {
-        const prev = s.levels[id]
+        const prev = c.levels[id]
         if ((prev?.lessons ?? 0) >= lessons) continue
-        s.levels[id] = { bestAccuracy: 0, firstCompletedAt: ev.ts, ...prev, lessons, viaPlacement: true }
+        c.levels[id] = { bestAccuracy: 0, firstCompletedAt: ev.ts, ...prev, lessons, viaPlacement: true }
       }
-      s.openedChests = [...new Set([...s.openedChests, ...ev.payload.chests])]
+      c.openedChests = [...new Set([...c.openedChests, ...ev.payload.chests])]
       break
     }
     case 'gems_spent':
@@ -366,7 +405,7 @@ const lessonAt = (ev: DomainEvent, test: (hour: number) => boolean) =>
 
 /** Global achievements: they count across every course. Ids are stored in events, so never rename one. */
 export const ACHIEVEMENTS: Achievement[] = [
-  { id: 'hello-world', title: 'Hello, World!', description: 'Finish your first lesson', gems: 25, earned: (p) => Object.keys(p.levels).length > 0 },
+  { id: 'hello-world', title: 'Hello, World!', description: 'Finish your first lesson', gems: 25, earned: (p) => Object.values(p.courses).some((c) => Object.keys(c.levels).length > 0) },
   { id: 'perfectionist', title: 'Perfectionist', description: 'Finish 10 lessons without a mistake', gems: 50, earned: (p) => p.perfectLessons >= 10 },
   { id: 'checkpoint', title: 'Checked', description: 'Pass a unit checkpoint', gems: 25, earned: (p) => p.checkpointsPassed >= 1 },
   { id: 'streak-7', title: 'Week one', description: 'Reach a 7-day streak', gems: 50, earned: (p) => p.streak.longestStreak >= 7 },
@@ -380,15 +419,20 @@ export const ACHIEVEMENTS: Achievement[] = [
 
 /** A topic's `courseComplete` (plans/04 §6.4): earned by passing its final level, not by placing past it. */
 export interface CourseComplete {
+  /** The course (topic id) it belongs to. */
+  course: string
   id: string
   title: string
   description: string
   level: string
 }
-export const courseAchievement = (c: CourseComplete): Achievement => ({
+export const courseAchievement = ({ course, level, ...c }: CourseComplete): Achievement => ({
   ...c,
   gems: 100,
-  earned: (p) => !!p.levels[c.level] && !p.levels[c.level]!.viaPlacement,
+  earned: (p) => {
+    const l = courseProgress(p, course).levels[level]
+    return !!l && !l.viaPlacement
+  },
 })
 
 // ---- Commands ----
@@ -397,6 +441,8 @@ export interface Ctx {
   now: number
   tz: string
   dailyGoalXp: number
+  /** The course being played: stamped on the events that change course state (plans/04 §7.2). */
+  course: string
   /** Course achievements of the topic(s), from topic config, on top of the global ACHIEVEMENTS. */
   courseAchievements?: Achievement[]
   /** Injected for tests; returns [0, 1). */
@@ -463,11 +509,11 @@ export function completeLesson(p: Progress, r: LessonResult, ctx: Ctx) {
   const random = ctx.random ?? Math.random
   const b = batch(p, ctx)
   const goalBefore = (p.daily[b.localDate]?.xp ?? 0) >= ctx.dailyGoalXp
-  const firstPass = !p.levels[r.levelId]
+  const firstPass = !courseProgress(p, ctx.course).levels[r.levelId]
   const perfect = !r.mistakes && !r.hinted
   const base = r.checkpoint ? XP.checkpoint : r.codeRead ? XP.codeRead : r.build ? XP.build + (r.build === 'final' ? XP.buildDone : 0) : XP.lesson + (perfect ? XP.perfectBonus : 0)
   const xp = base + (r.comboXp ?? 0)
-  const { ev, notices } = b.push({ type: 'lesson_completed', payload: { ...r, xp } })
+  const { ev, notices } = b.push({ type: 'lesson_completed', payload: { ...r, xp, course: ctx.course } })
 
   if (perfect) b.push({ type: 'gems_awarded', payload: { gems: GEMS.perfectLesson, reason: 'perfect-lesson' } })
   if (r.checkpoint && firstPass)
@@ -481,7 +527,7 @@ export function completePractice(p: Progress, kind: 'smart' | 'mistakes' | 'unit
   const b = batch(p, ctx)
   const goalBefore = (p.daily[b.localDate]?.xp ?? 0) >= ctx.dailyGoalXp
   const xp = XP.practice + comboXp
-  const { ev, notices } = b.push({ type: 'practice_completed', payload: { kind, xp, results } })
+  const { ev, notices } = b.push({ type: 'practice_completed', payload: { kind, xp, results, course: ctx.course } })
   sessionRewards(b, notices, goalBefore, ctx, ctx.random ?? Math.random)
   unlockAchievements(b, ev, ctx)
   return { events: b.events, notices: b.notices, state: b.state, xp }
@@ -489,13 +535,13 @@ export function completePractice(p: Progress, kind: 'smart' | 'mistakes' | 'unit
 
 export function rewindProgress(p: Progress, payload: RewindPayload, ctx: Ctx) {
   const b = batch(p, ctx)
-  b.push({ type: 'progress_rewound', payload })
+  b.push({ type: 'progress_rewound', payload: { ...payload, course: ctx.course } })
   return { events: b.events, state: b.state }
 }
 
 export function completePlacement(p: Progress, payload: PlacementPayload, ctx: Ctx) {
   const b = batch(p, ctx)
-  b.push({ type: 'placement_completed', payload })
+  b.push({ type: 'placement_completed', payload: { ...payload, course: ctx.course } })
   return { events: b.events, state: b.state }
 }
 
@@ -514,10 +560,10 @@ export function buy(p: Progress, item: ShopItem, ctx: Ctx): { events: DomainEven
 }
 
 export function openChest(p: Progress, chestId: string, ctx: Ctx) {
-  if (p.openedChests.includes(chestId)) return { events: [], state: p, gems: 0 }
+  if (courseProgress(p, ctx.course).openedChests.includes(chestId)) return { events: [], state: p, gems: 0 }
   const b = batch(p, ctx)
   const gems = between(GEMS.pathChest, ctx.random ?? Math.random)
-  b.push({ type: 'gems_awarded', payload: { gems, reason: 'path-chest', ref: chestId } })
+  b.push({ type: 'gems_awarded', payload: { gems, reason: 'path-chest', ref: chestId, course: ctx.course } })
   return { events: b.events, state: b.state, gems }
 }
 

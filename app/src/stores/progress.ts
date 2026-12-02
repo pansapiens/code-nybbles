@@ -10,6 +10,7 @@ import {
   completeLesson,
   completePlacement,
   completePractice,
+  courseProgress,
   type Ctx,
   type DailyGoal,
   type DomainEvent,
@@ -64,7 +65,13 @@ export const useProgressStore = defineStore('progress', () => {
   })
 
   const topic = useTopicStore()
-  const ctx = (): Ctx => ({ now: Date.now(), tz: deviceTimezone(), dailyGoalXp: dailyGoal.value, courseAchievements: topic.achievements })
+  /** The active topic is the course the events belong to, so wait for it (it is loaded at start-up). */
+  async function ctx(): Promise<Ctx> {
+    await topic.load()
+    return { now: Date.now(), tz: deviceTimezone(), dailyGoalXp: dailyGoal.value, course: topic.activeId!, courseAchievements: topic.achievements }
+  }
+  /** The active course's levels, chests, concepts and mistakes. */
+  const course = computed(() => courseProgress(state.value, topic.activeId ?? ''))
   async function save(events: DomainEvent[]) {
     epoch++
     try {
@@ -76,31 +83,29 @@ export const useProgressStore = defineStore('progress', () => {
   }
 
   async function finishLesson(r: LessonResult) {
-    await topic.load() // course achievements come from the topic config
-    const out = completeLesson(state.value, r, ctx())
+    const out = completeLesson(state.value, r, await ctx())
     await save(out.events)
     return out
   }
   async function finishPractice(kind: Parameters<typeof completePractice>[1], results: AnswerResult[], comboXp = 0) {
-    await topic.load()
-    const out = completePractice(state.value, kind, results, ctx(), comboXp)
+    const out = completePractice(state.value, kind, results, await ctx(), comboXp)
     await save(out.events)
     return out
   }
   async function purchase(item: ShopItem) {
-    const out = buy(state.value, item, ctx())
+    const out = buy(state.value, item, await ctx())
     if ('error' in out) return out.error
     await save(out.events)
   }
   async function claimChest(chestId: string) {
-    const out = openChest(state.value, chestId, ctx())
+    const out = openChest(state.value, chestId, await ctx())
     await save(out.events)
     return out.gems
   }
-  const finishPlacement = async (payload: PlacementPayload) => save(completePlacement(state.value, payload, ctx()).events)
+  const finishPlacement = async (payload: PlacementPayload) => save(completePlacement(state.value, payload, await ctx()).events)
   // IndexedDB cannot clone a Vue proxy, and the settings list hands us one.
-  const rewindTo = (payload: RewindPayload) => save(rewindProgress(state.value, JSON.parse(JSON.stringify(payload)), ctx()).events)
-  const loseHeart = () => save(wrongAnswer(state.value, ctx()).events)
+  const rewindTo = async (payload: RewindPayload) => save(rewindProgress(state.value, JSON.parse(JSON.stringify(payload)), await ctx()).events)
+  const loseHeart = async () => save(wrongAnswer(state.value, await ctx()).events)
 
   async function saveProfile(changes: Partial<Omit<Profile, 'id'>>) {
     await updateProfile(changes)
@@ -108,5 +113,5 @@ export const useProgressStore = defineStore('progress', () => {
   }
   const setDailyGoal = (g: DailyGoal) => saveProfile({ dailyGoalXp: g })
 
-  return { state, profile, ready, view, dailyGoal, load, reload, finishLesson, finishPractice, purchase, claimChest, loseHeart, finishPlacement, rewindTo, saveProfile, setDailyGoal }
+  return { state, course, profile, ready, view, dailyGoal, load, reload, finishLesson, finishPractice, purchase, claimChest, loseHeart, finishPlacement, rewindTo, saveProfile, setDailyGoal }
 })

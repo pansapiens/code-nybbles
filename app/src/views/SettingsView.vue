@@ -54,7 +54,7 @@
       <input v-model.number="settings.codeSize" type="range" min="13" max="18" />
       {{ settings.codeSize }}px
     </label>
-    <fieldset class="stack">
+    <fieldset v-if="topic.hasPlacement" class="stack">
       <legend>Placement test</legend>
       <p class="hint">{{ topic.text('placementHint') }} It never removes progress you have made.</p>
       <div><DuoButton variant="secondary" @click="router.push('/placement')">Take the placement test</DuoButton></div>

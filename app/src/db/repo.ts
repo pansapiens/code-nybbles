@@ -5,19 +5,20 @@
 import { z } from 'zod'
 import { uuidv7 } from '@/domain/ids'
 import { apply, DAILY_GOALS, type DomainEvent, fold, type Progress } from '@/domain/progress'
-import { type ActivityEvent, type CodeNybblesDB, db as defaultDb, migrateExperience, type Profile, STORED_EXPERIENCE } from './schema'
+import { type ActivityEvent, type CodeNybblesDB, db as defaultDb, migrateProfile, type Profile } from './schema'
+import { TOPIC_KEY } from '@/content/loader'
 import { loggedErrors } from '@/services/error-log'
 
-export const DERIVED_VERSION = 3
+export const DERIVED_VERSION = 4 // 4: per-course progress (plans/04 §7.2)
 
 export async function getProfile(db: CodeNybblesDB = defaultDb): Promise<Profile> {
   const existing = await db.profile.get('me')
-  if (existing) return { ...existing, experience: migrateExperience(existing.experience) }
+  if (existing) return migrateProfile(existing)
   const profile: Profile = {
     id: 'me',
     createdAt: Date.now(),
     deviceId: uuidv7(), // not crypto.randomUUID: that only exists in secure contexts (HTTPS/localhost), so LAN http dev fails
-    experience: 'new',
+    courses: {},
     dailyGoalXp: 20,
   }
   await db.profile.put(profile)
@@ -65,7 +66,7 @@ export async function commit(events: DomainEvent[], db: CodeNybblesDB = defaultD
 
 // ---- Backup (plans/01 §6) ----
 
-const SETTINGS_KEYS = ['code-nybbles:theme', 'code-nybbles:settings']
+const SETTINGS_KEYS = ['code-nybbles:theme', 'code-nybbles:settings', TOPIC_KEY]
 /** When the learner last exported a backup or postponed the reminder. */
 export const BACKUP_NUDGE_KEY = 'code-nybbles:backup-nudged'
 const BACKUP_EVERY_MS = 30 * 24 * 3600_000
@@ -75,14 +76,19 @@ export const backupDue = (now: number, createdAt: number, nudgedAt = 0) => now -
 
 const BackupSchema = z.object({
   app: z.literal('code-nybbles'),
-  schemaVersion: z.literal(1),
+  /** 2 (plans/04): events carry `course` and the profile has `courses`. Version 1 still imports. */
+  schemaVersion: z.union([z.literal(1), z.literal(2)]),
   exportedAt: z.number(),
   profile: z
     .object({
       createdAt: z.number(),
       deviceId: z.string(),
       displayName: z.string().optional(),
-      experience: z.enum(STORED_EXPERIENCE).transform(migrateExperience),
+      /** Version 1 only: migrated into `courses` on import. */
+      experience: z.string().optional(),
+      courses: z
+        .record(z.string(), z.object({ experience: z.enum(['new', 'related', 'some']), addedAt: z.number() }))
+        .optional(),
       dailyGoalXp: z.union(DAILY_GOALS.map((g) => z.literal(g))),
       reminderTime: z.string().optional(),
       onboardedAt: z.number().optional(),
@@ -116,7 +122,7 @@ export async function exportBackup(db: CodeNybblesDB = defaultDb): Promise<Backu
   }
   return {
     app: 'code-nybbles',
-    schemaVersion: 1,
+    schemaVersion: 2,
     exportedAt: Date.now(),
     profile,
     settings,
@@ -131,7 +137,7 @@ export async function importBackup(json: unknown, db: CodeNybblesDB = defaultDb)
   const known = new Set(await db.events.toCollection().primaryKeys())
   const fresh = backup.events.filter((e) => !known.has(e.id)) as ActivityEvent[]
   await db.events.bulkAdd(fresh)
-  if (backup.profile) await db.profile.put({ ...backup.profile, id: 'me' })
+  if (backup.profile) await db.profile.put(migrateProfile({ ...backup.profile, id: 'me' as const }))
   for (const [k, v] of Object.entries(backup.settings)) if (SETTINGS_KEYS.includes(k)) localStorage.setItem(k, v)
   await rebuildDerived(db)
   return fresh.length

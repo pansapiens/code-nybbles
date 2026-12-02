@@ -22,7 +22,7 @@
             :kind="n.kind"
             :state="states[n.index]!"
             :title="n.title"
-            :done="Math.min(game.state.levels[n.id]?.lessons ?? 0, n.lessons ?? 0)"
+            :done="Math.min(game.course.levels[n.id]?.lessons ?? 0, n.lessons ?? 0)"
             :total="n.lessons ?? 0"
             :xp="n.kind === 'checkpoint' ? XP.checkpoint : n.kind === 'code-read' ? XP.codeRead : n.kind === 'build' ? XP.build : n.kind === 'practice' ? XP.practice : XP.lesson"
             :colour="u.colour"
@@ -83,7 +83,7 @@ const units = computed(() => {
     }),
   )
 })
-const states = computed(() => nodeStates(units.value.flatMap((u) => u.nodes), game.state))
+const states = computed(() => nodeStates(units.value.flatMap((u) => u.nodes), game.course))
 
 async function start(n: ViewNode) {
   if (n.kind === 'chest') {
@@ -92,7 +92,7 @@ async function start(n: ViewNode) {
     return
   }
   if (n.kind === 'practice') return void router.push({ name: 'practice-session', params: { kind: 'unit', unitId: n.unitId } })
-  void router.push({ name: 'lesson', params: { levelId: n.id, lessonId: n.lessonIds[nextLesson(n, game.state)] } })
+  void router.push({ name: 'lesson', params: { levelId: n.id, lessonId: n.lessonIds[nextLesson(n, game.course)] } })
 }
 
 const jump = (n: ViewNode) => void router.push({ name: 'jump', params: { levelId: n.id, lessonId: n.lessonIds[0] } })
