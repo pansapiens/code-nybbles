@@ -43,12 +43,14 @@ jobs:
           path: tools/languages/rust/.cache
           key: rust-verify-${{ hashFiles('tools/languages/rust/rust-toolchain.toml') }}-${{ github.sha }}
           restore-keys: rust-verify-${{ hashFiles('tools/languages/rust/rust-toolchain.toml') }}-
+      - name: Bash version # the Bash topic runs its snippets with the runner's bash
+        run: bash --version | head -n 1
       - name: Unit tests
         run: pnpm test
       - name: Content build tests
         working-directory: tools/content-build
         run: node --test build.test.ts
-      - name: Content build + rust-verify
+      - name: Content build + snippet verification (flavours/brain-nybbles.yaml topics)
         run: pnpm content:build --strict # warnings fail CI too
       - name: Build
         working-directory: app

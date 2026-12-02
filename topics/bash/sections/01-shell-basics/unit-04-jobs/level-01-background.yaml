@@ -1,0 +1,357 @@
+id: shell-basics.jobs.background
+title: Run it in the background
+icon: star
+concepts: [job.background, job.wait]
+reviewConcepts: []
+lessons:
+  - id: l1
+    exercises:
+      - type: concept
+        id: concept-ampersand
+        title: Foreground and background
+        markdown: |
+          Normally the shell waits for a command to finish before it runs the next one. That command runs in the **foreground**.
+
+          Put **`&`** at the end of a command to run it in the **background**. The shell starts it and carries on straight away.
+        code:
+          bash: |
+            sleep 0.2 && echo late &
+            echo early
+            wait
+          verify: run
+          expectStdout: "early\nlate\n"
+        concepts: [job.background]
+
+      - type: mcq
+        id: mcq-sleep
+        prompt: "What does `sleep 2` do?"
+        options:
+          - { id: a, text: "Waits 2 seconds, then finishes" }
+          - { id: b, text: "Prints `2`", why: "`sleep` prints nothing. It only waits." }
+          - { id: c, text: Puts the computer to sleep for 2 minutes, why: "It only pauses this one command, and the number is in seconds." }
+        answer: a
+        explanation: "`sleep` waits for the given number of seconds and then exits. It's handy for trying out background jobs."
+        concepts: [job.background]
+
+      - type: true-false
+        id: tf-ampersand-end
+        prompt: "To run a command in the background, you put `&` at the end of it."
+        answer: true
+        explanation: "`long-task &` starts `long-task` in the background, and the shell is ready for your next command at once."
+        concepts: [job.background]
+
+      - type: predict-output
+        id: predict-tea-toast
+        code:
+          bash: |
+            sleep 0.2 && echo tea &
+            echo toast
+            wait
+          verify: run
+        options:
+          - { id: a, text: "toast\ntea" }
+          - { id: b, text: "tea\ntoast", why: "The first line runs in the background, so the shell doesn't wait for it before running `echo toast`." }
+          - { id: c, text: "toast", why: "`wait` lets the background job finish, so `tea` is printed too." }
+        answer: a
+        explanation: "The tea job sleeps in the background while `echo toast` runs. Then `wait` lets it finish and print `tea`."
+        concepts: [job.background, job.wait]
+
+      - type: concept
+        id: concept-wait
+        title: Wait for your jobs
+        markdown: |
+          **`wait`** pauses until every background job has finished.
+
+          Put it before anything that needs the jobs' results. In a script, also put it before the end, so no job is left running on its own.
+        code:
+          bash: |
+            sleep 0.4 && echo one &
+            sleep 0.1 && echo two &
+            wait
+            echo all done
+          verify: run
+          expectStdout: "two\none\nall done\n"
+        concepts: [job.wait]
+
+      - type: mcq
+        id: mcq-why-wait
+        prompt: "A script starts two jobs with `&`, then prints a summary. Why put `wait` before the summary?"
+        options:
+          - { id: a, text: So both jobs have finished before the summary is printed }
+          - { id: b, text: "To start the jobs", why: "The `&` lines start the jobs. `wait` doesn't start anything." }
+          - { id: c, text: To run the jobs one after the other, why: "The jobs still run at the same time. `wait` only waits for them." }
+        answer: a
+        explanation: "Without `wait`, the summary could be printed while the jobs are still running."
+        concepts: [job.wait]
+
+      - type: fill-tokens
+        id: fill-oven
+        prompt: Fill the blanks so the script prints `oven on`, then `baked`, then `done`
+        code:
+          bash: |
+            sleep 0.3 && echo baked ___1___
+            echo oven on
+            ___2___
+            echo done
+          verify: run
+          expectStdout: "oven on\nbaked\ndone\n"
+        blanks:
+          "1": { answer: ["&"] }
+          "2": { answer: ["wait"] }
+        bank: ["&", "wait", ";", "sleep", "&&"]
+        explanation: "`&` sends the baking to the background, so `oven on` comes first. `wait` holds `done` back until `baked` is printed."
+        concepts: [job.background, job.wait]
+
+      - type: match-pairs
+        id: pairs-basics
+        pairs:
+          - ["&", "run in the background"]
+          - ["wait", "pause until background jobs end"]
+          - ["sleep 1", "pause for one second"]
+          - ["foreground", "the shell waits for it"]
+        concepts: [job.background, job.wait]
+
+  - id: l2
+    exercises:
+      - type: predict-output
+        id: predict-tiles-start-end
+        prompt: Build the output of this script
+        code:
+          bash: |
+            echo start
+            sleep 0.4 && echo B &
+            sleep 0.1 && echo A &
+            wait
+            echo end
+          verify: run
+        tiles: ["start", "A", "B", "end", "wait"]
+        answer: "start\nA\nB\nend"
+        explanation: "Both jobs run at the same time. `A` sleeps for less time, so it prints first. `wait` holds `end` until both are done."
+        concepts: [job.background, job.wait]
+
+      - type: compiles
+        id: compiles-one-line
+        prompt: Is this valid Bash?
+        code:
+          bash: |
+            sleep 0.1 & echo hi
+            wait
+          verify: run
+          expectStdout: "hi\n"
+        answer: true
+        explanation: "`&` ends a command, like `;` does, so another command can follow on the same line. The difference is that `&` doesn't wait."
+        concepts: [job.background]
+
+      - type: compiles
+        id: compiles-double-amp
+        prompt: Is this valid Bash?
+        code:
+          bash: |
+            sleep 1 & & echo hi
+          verify: compile-fail
+          expectErrorMessage: "syntax error near unexpected token `&'"
+        answer: false
+        followUp:
+          prompt: What's wrong?
+          options:
+            - { id: a, text: "The second `&` has no command before it" }
+            - { id: b, text: "`echo` can't run in the background", why: "Any command can. The problem is the empty space between the two `&`." }
+            - { id: c, text: "`sleep` needs `&&`, not `&`", why: "`sleep 1 &` is fine on its own. The extra `&` is the problem." }
+          answer: a
+        explanation: "Each `&` ends a command. The second one ends an empty command, which is a syntax error."
+        concepts: [job.background]
+
+      - type: true-false
+        id: tf-output-terminal
+        prompt: "A background job's output still appears in your terminal, unless you redirect it."
+        answer: true
+        explanation: "`&` changes when the shell waits, not where output goes. Use `> file.txt` to send it somewhere else."
+        concepts: [job.background]
+
+      - type: predict-output
+        id: predict-redirect-bg
+        code:
+          bash: |
+            echo hidden > note.txt &
+            wait
+            echo shown
+            cat note.txt
+          verify: run
+        options:
+          - { id: a, text: "shown\nhidden" }
+          - { id: b, text: "hidden\nshown", why: "`hidden` goes into `note.txt`, not the screen. It's only printed when `cat` runs at the end." }
+          - { id: c, text: "shown", why: "`wait` makes sure the file is written before `cat note.txt` reads it." }
+        answer: a
+        explanation: "The background `echo` writes into `note.txt`. After `wait`, the script prints `shown`, then `cat` prints the file."
+        concepts: [job.background, job.wait]
+
+      - type: mcq
+        id: mcq-no-wait
+        prompt: "A script's last line is `sleep 5 && echo saved &`, with no `wait`. What happens?"
+        options:
+          - { id: a, text: "The script ends straight away, and `saved` is printed about 5 seconds later" }
+          - { id: b, text: "The script waits 5 seconds, then ends", why: "Nothing makes the script wait. The `&` means it moves on, and there's nothing left." }
+          - { id: c, text: "Bash refuses to run it", why: "It's valid Bash. It just leaves a job running after the script ends." }
+        answer: a
+        explanation: "Without `wait`, the job outlives the script and prints whenever it finishes, which can be confusing."
+        concepts: [job.wait]
+
+      - type: spot-bug
+        id: spot-amp-semicolon
+        prompt: Tap the line with the syntax error
+        code:
+          bash: |
+            echo start
+            sleep 0.2 &; echo mid
+            wait
+          verify: compile-fail
+          expectErrorMessage: "syntax error near unexpected token `;'"
+        answer: 2
+        explanation: "`&` already ends the command, so `&;` leaves an empty command. Write `sleep 0.2 & echo mid`."
+        concepts: [job.background]
+
+      - type: mcq
+        id: mcq-which-line
+        prompt: "Which line runs `./backup.sh` without making you wait for it?"
+        options:
+          - { id: a, code: "./backup.sh &" }
+          - { id: b, code: "& ./backup.sh", why: "`&` goes after the command, not before it." }
+          - { id: c, code: "./backup.sh;", why: "`;` ends the command, but the shell still waits for it." }
+          - { id: d, code: "wait ./backup.sh", why: "`wait` waits for jobs you've already started. It doesn't run commands." }
+        answer: a
+        explanation: "A `&` at the end starts the command in the background."
+        concepts: [job.background]
+
+  - id: l3
+    exercises:
+      - type: predict-output
+        id: predict-two-rounds
+        code:
+          bash: |
+            sleep 0.3 && echo slow &
+            echo fast
+            wait
+            sleep 0.1 && echo quick &
+            echo next
+            wait
+          verify: run
+        options:
+          - { id: a, text: "fast\nslow\nnext\nquick" }
+          - { id: b, text: "fast\nnext\nslow\nquick", why: "The first `wait` holds the script until `slow` is printed, so `next` comes after it." }
+          - { id: c, text: "slow\nfast\nquick\nnext", why: "Each `echo` after a `&` line runs straight away, before the background job wakes up." }
+        answer: a
+        explanation: "Each `wait` lets the jobs started before it finish. So `slow` comes before `next`, and `quick` comes last."
+        difficulty: 3
+        concepts: [job.background, job.wait]
+
+      - type: fill-tokens
+        id: fill-two-jobs
+        prompt: Fill the blanks so both jobs run at the same time and the script prints `started`, `small`, `big`, `both done`
+        code:
+          bash: |
+            sleep 0.4 && echo big ___1___
+            sleep 0.2 && echo small ___2___
+            echo started
+            ___3___
+            echo both done
+          verify: run
+          expectStdout: "started\nsmall\nbig\nboth done\n"
+        blanks:
+          "1": { answer: ["&"] }
+          "2": { answer: ["&"] }
+          "3": { answer: ["wait"] }
+        bank: ["&", "&", "wait", ";", "echo"]
+        explanation: "Both sleeps go to the background, so `started` prints at once. The shorter sleep finishes first, and `wait` holds `both done` until the end."
+        difficulty: 3
+        concepts: [job.background, job.wait]
+
+      - type: mcq
+        id: mcq-total-time
+        prompt: "Three commands take 1, 2 and 3 seconds. You start all three with `&`, then run `wait`. About how long does `wait` take?"
+        options:
+          - { id: a, text: 3 seconds }
+          - { id: b, text: 6 seconds, why: "That's the time to run them one after another. With `&` they run at the same time." }
+          - { id: c, text: 1 second, why: "`wait` waits for every job, including the slowest." }
+          - { id: d, text: No time at all, why: "`wait` doesn't return until all three have finished." }
+        answer: a
+        explanation: "The jobs run side by side, so `wait` returns when the slowest one, 3 seconds, finishes."
+        difficulty: 2
+        concepts: [job.background, job.wait]
+
+      - type: true-false
+        id: tf-wait-first
+        prompt: "`wait` with nothing after it returns as soon as the first background job finishes."
+        answer: false
+        explanation: "On its own, `wait` waits for all background jobs. You'll see how to wait for just one in the next level."
+        concepts: [job.wait]
+
+      - type: predict-output
+        id: predict-tiles-log
+        prompt: Build the output of this script
+        code:
+          bash: |
+            echo a > log.txt &
+            wait
+            echo b >> log.txt &
+            wait
+            cat log.txt
+          verify: run
+        tiles: ["a", "b", "log.txt", "wait"]
+        answer: "a\nb"
+        explanation: "Each `wait` makes sure one write is done before the next. `>` creates the file with `a`, and `>>` adds `b`."
+        difficulty: 2
+        concepts: [job.background, job.wait]
+
+      - type: decode-error
+        id: decode-typo-bg
+        prompt: "This script printed the error below, but still printed `waiting` and `done`. Why?"
+        code:
+          bash: |
+            sleeep 0.2 &
+            echo waiting
+            wait
+            echo done
+          verify: run
+          expectStdout: "waiting\ndone\n"
+          expectStderr: "sleeep: command not found"
+        options:
+          - { id: a, text: "The misspelt command failed in the background, and the script carried on" }
+          - { id: b, text: "`wait` fixed the typo", why: "`wait` only waits. The background job failed at once with `command not found`." }
+          - { id: c, text: "Bash checks every command name before running the script", why: "Bash finds unknown commands only when it tries to run them." }
+        answer: a
+        explanation: "A failing background job doesn't stop the script. The error was printed, and the next lines ran as usual."
+        difficulty: 3
+        concepts: [job.background]
+
+      - type: parsons
+        id: parsons-kettle
+        prompt: "Arrange the lines so the script prints `cups out`, then `boiled`, then `tea time`"
+        lines:
+          - { id: l1, text: "sleep 0.2 && echo boiled &" }
+          - { id: l2, text: "echo cups out" }
+          - { id: l3, text: "wait" }
+          - { id: l4, text: "echo tea time" }
+        distractors:
+          - { id: d1, text: "sleep 0.2 && echo boiled" }
+          - { id: d2, text: "wait &" }
+        answer: [l1, l2, l3, l4]
+        alternatives:
+          - [l2, l1, l3, l4]
+        verify:
+          mode: run
+          expectStdout: "cups out\nboiled\ntea time\n"
+        explanation: "The kettle boils in the background while the cups come out. `wait` holds `tea time` until it has boiled."
+        difficulty: 3
+        concepts: [job.background, job.wait]
+
+      - type: mcq
+        id: mcq-wait-amp
+        prompt: "What's wrong with ending a script with `wait &`?"
+        options:
+          - { id: a, text: "The `wait` runs in the background, so the script doesn't wait" }
+          - { id: b, text: "Nothing, it waits as usual", why: "With `&`, the shell doesn't wait for the `wait` command itself, so it carries on." }
+          - { id: c, text: "It's a syntax error", why: "It's valid Bash. It just doesn't do anything useful." }
+        answer: a
+        explanation: "`wait` needs to run in the foreground to hold the script. Write `wait` on its own."
+        difficulty: 3
+        concepts: [job.wait]

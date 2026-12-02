@@ -2,7 +2,7 @@ import type { CapacitorConfig } from '@capacitor/cli'
 
 const config: CapacitorConfig = {
   appId: 'io.github.pansapiens.codenybbles',
-  appName: 'Code Nybbles',
+  appName: 'Brain Nybbles',
   webDir: 'dist',
   plugins: {
     SystemBars: {

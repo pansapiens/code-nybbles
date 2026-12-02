@@ -1,0 +1,270 @@
+id: shell-basics.redirection.merge-and-input
+title: Both streams, and input
+icon: merge
+concepts: [redir.merge, redir.stdin, redir.here-string]
+reviewConcepts: [redir.stdout, redir.append, stream.stderr, redir.stderr, redir.devnull]
+lessons:
+  - id: l1
+    exercises:
+      - type: concept
+        id: concept-merge
+        title: Both streams into one file
+        markdown: |
+          **`2>&1`** means "send stderr to wherever stdout is going right now".
+          The `&` says `1` is a stream, not a file called `1`.
+
+          Put it after `> file` to catch output and errors together.
+        code:
+          bash: |
+            cat hello.txt nope.txt > all.txt 2>&1
+            cat all.txt
+          hidden:
+            before: "echo hello > hello.txt\n"
+          verify: run
+          expectStdout: "hello\ncat: nope.txt: No such file or directory\n"
+        concepts: [redir.merge]
+
+      - type: predict-output
+        id: predict-missing-amp
+        prompt: "Someone forgot the `&`. What does `ls` print?"
+        code:
+          bash: |
+            cat nope.txt 2>1
+            ls
+          verify: run
+        options:
+          - { id: a, text: "1" }
+          - { id: b, text: "nope.txt", why: "`nope.txt` doesn't exist, and `cat` doesn't create files." }
+          - { id: c, text: "cat: nope.txt: No such file or directory", why: "The error went into a file, so `ls` only lists file names." }
+        answer: a
+        explanation: "Without `&`, `2>1` sends stderr into a new file called `1`. That's the file `ls` shows."
+        difficulty: 3
+        concepts: [redir.merge, redir.stderr]
+
+      - type: concept
+        id: concept-order
+        title: Order matters
+        markdown: |
+          Redirections are read **left to right**.
+
+          - `> out.txt 2>&1`: stdout goes to the file, then stderr follows it there.
+          - `2>&1 > out.txt`: stderr copies stdout's place (the screen) first, then
+            only stdout moves to the file. Errors still reach the screen.
+        concepts: [redir.merge]
+
+      - type: predict-output
+        id: predict-wrong-order
+        prompt: "`hello.txt` holds `hello`, and `nope.txt` doesn't exist. What appears on the screen?"
+        code:
+          bash: |
+            cat hello.txt nope.txt 2>&1 > out.txt
+          hidden:
+            before: "echo hello > hello.txt\n"
+          verify: run
+          expectExitCode: 1
+        options:
+          - { id: a, text: "cat: nope.txt: No such file or directory" }
+          - { id: b, text: "hello", why: "stdout was moved to `out.txt`, so `hello` went there." }
+          - { id: c, text: "hello\ncat: nope.txt: No such file or directory", why: "`hello` is stdout, and stdout goes to `out.txt`." }
+        answer: a
+        explanation: "`2>&1` came first, while stdout still pointed at the screen, so errors go to the screen. Then `> out.txt` moves only stdout."
+        difficulty: 3
+        concepts: [redir.merge]
+
+      - type: true-false
+        id: tf-order-same
+        prompt: "`cmd 2>&1 > out.txt` puts the error messages in `out.txt`."
+        answer: false
+        explanation: "The order is wrong. Write `cmd > out.txt 2>&1` so stderr follows stdout into the file."
+        concepts: [redir.merge]
+
+      - type: concept
+        id: concept-amp-shortcut
+        title: "A Bash shortcut: &>"
+        markdown: |
+          Bash also has **`&>`**, which sends both streams to a file in one go.
+          `&> all.txt` does the same as `> all.txt 2>&1`.
+
+          You'll see both. `> file 2>&1` also works in other shells.
+        code:
+          bash: |
+            cat hello.txt nope.txt &> all.txt
+            cat all.txt
+          hidden:
+            before: "echo hello > hello.txt\n"
+          verify: run
+          expectStdout: "hello\ncat: nope.txt: No such file or directory\n"
+        concepts: [redir.merge]
+
+      - type: fill-tokens
+        id: fill-amp-log
+        prompt: Fill the blank so the output and the errors both go into `log.txt`
+        code:
+          bash: |
+            cat hello.txt nope.txt ___1___ log.txt
+          hidden:
+            before: "echo hello > hello.txt\n"
+            after: "echo '== log.txt =='\ncat log.txt\n"
+          verify: run
+          expectStdout: "== log.txt ==\nhello\ncat: nope.txt: No such file or directory\n"
+        blanks:
+          "1": { answer: ["&>"] }
+        bank: ["&>", ">", "2>", "<"]
+        explanation: "`&>` sends stdout and stderr to the same file. `>` alone would leave the error on the screen."
+        concepts: [redir.merge]
+
+      - type: mcq
+        id: mcq-silence
+        prompt: "Which line throws away both the output and the errors?"
+        options:
+          - { id: a, text: "`cat a.txt b.txt > /dev/null 2>&1`" }
+          - { id: b, text: "`cat a.txt b.txt 2>&1 > /dev/null`", why: "Wrong order: stderr copies stdout's old place, the screen, so errors still show." }
+          - { id: c, text: "`cat a.txt b.txt 2> /dev/null`", why: "That only throws away stderr. The normal output still shows." }
+        answer: a
+        explanation: "stdout goes to `/dev/null` first, then `2>&1` sends stderr to the same place."
+        concepts: [redir.merge, redir.devnull]
+
+      - type: match-pairs
+        id: pairs-merge
+        pairs:
+          - ["> f", "stdout into f"]
+          - ["2> f", "stderr into f"]
+          - ["> f 2>&1", "both into f"]
+          - ["2>&1 > f", "errors on screen, output into f"]
+        concepts: [redir.merge, redir.stderr]
+
+  - id: l2
+    exercises:
+      - type: concept
+        id: concept-stdin
+        title: Feed a file in with <
+        markdown: |
+          Commands also have an **input** stream, **stdin**. When you give `cat` no
+          file name, it reads stdin.
+
+          **`<`** connects a file to stdin. The arrow points into the command.
+        code:
+          bash: |
+            cat < shopping.txt
+          hidden:
+            before: "printf 'milk\\neggs\\n' > shopping.txt\n"
+          verify: run
+          expectStdout: "milk\neggs\n"
+        concepts: [redir.stdin]
+
+      - type: true-false
+        id: tf-same-output
+        prompt: "`cat < shopping.txt` and `cat shopping.txt` print the same thing."
+        code:
+          bash: |
+            cat < shopping.txt
+            cat shopping.txt
+          hidden:
+            before: "printf 'milk\\neggs\\n' > shopping.txt\n"
+          verify: run
+          expectStdout: "milk\neggs\nmilk\neggs\n"
+        answer: true
+        explanation: "With `<`, the shell opens the file and `cat` reads it from stdin. With a name, `cat` opens it itself. The result is the same."
+        concepts: [redir.stdin]
+
+      - type: decode-error
+        id: decode-who-opens
+        prompt: "This error starts with `main.sh`, not `cat`. Why?"
+        code:
+          bash: |
+            cat < recipe.txt
+          verify: run
+          expectStderr: "recipe.txt: No such file or directory"
+          expectExitCode: 1
+        options:
+          - { id: a, text: "The shell opens the file for `<`, so the shell reports it" }
+          - { id: b, text: "`cat` crashed", why: "`cat` never ran. The shell couldn't open the file, so it skipped the command." }
+          - { id: c, text: "`main.sh` is missing", why: "`main.sh` is the script that's running. The shell names it in its own errors." }
+        answer: a
+        explanation: "With `<`, the shell opens `recipe.txt` before `cat` starts. The file isn't there, so the shell reports it and doesn't run `cat`."
+        difficulty: 3
+        concepts: [redir.stdin]
+
+      - type: concept
+        id: concept-here-string
+        title: Feed in text with <<<
+        markdown: |
+          **`<<<`** is a **here-string**. It sends a piece of text to stdin, as if it
+          came from a file. Bash adds a newline at the end.
+        code:
+          bash: |
+            cat <<< "Hello from stdin"
+          verify: run
+          expectStdout: "Hello from stdin\n"
+        concepts: [redir.here-string]
+
+      - type: fill-tokens
+        id: fill-here-string
+        prompt: Fill the blank so `cat` prints `Good morning`
+        code:
+          bash: |
+            cat ___1___ "Good morning"
+          verify: run
+          expectStdout: "Good morning\n"
+        blanks:
+          "1": { answer: ["<<<"] }
+        bank: ["<<<", "<", ">", ">>"]
+        explanation: "`<<<` sends the text itself. `<` would look for a file called `Good morning`."
+        concepts: [redir.here-string]
+
+      - type: true-false
+        id: tf-here-string-file
+        prompt: "`cat <<< notes.txt` prints what's inside `notes.txt`."
+        code:
+          bash: |
+            cat <<< notes.txt
+          hidden:
+            before: "echo 'Call Sam' > notes.txt\n"
+          verify: run
+          expectStdout: "notes.txt\n"
+        answer: false
+        explanation: "`<<<` sends the text `notes.txt` itself, so `cat` prints the name. Use `<` to send the file's contents."
+        concepts: [redir.here-string, redir.stdin]
+
+      - type: predict-output
+        id: predict-here-into-file
+        code:
+          bash: |
+            cat <<< "first" > out.txt
+            cat <<< "second" >> out.txt
+            cat < out.txt
+          verify: run
+        options:
+          - { id: a, text: "first\nsecond" }
+          - { id: b, text: "second", why: "The second line uses `>>`, so it adds to `out.txt`." }
+          - { id: c, text: "first\nsecond\nfirst\nsecond", why: "The first two lines write to `out.txt`, so they print nothing. Only the last `cat` prints." }
+        answer: a
+        explanation: "A command can have input and output redirects together. Text goes in with `<<<` and out to the file with `>` or `>>`."
+        difficulty: 3
+        concepts: [redir.here-string, redir.append, redir.stdin]
+
+      - type: parsons
+        id: parsons-copy
+        prompt: Arrange the lines to save two lines in `list.txt`, then print it using `<`
+        lines:
+          - { id: l1, text: "cat <<< \"apples\" > list.txt" }
+          - { id: l2, text: "cat <<< \"pears\" >> list.txt" }
+          - { id: l3, text: "cat < list.txt" }
+        distractors:
+          - { id: d1, text: "cat > list.txt" }
+        answer: [l1, l2, l3]
+        verify:
+          mode: run
+          expectStdout: "apples\npears\n"
+        explanation: "`>` starts the file, `>>` adds to it, and `<` feeds it back into `cat`."
+        concepts: [redir.here-string, redir.stdin, redir.append]
+
+      - type: match-pairs
+        id: pairs-input
+        pairs:
+          - ["<", "a file into stdin"]
+          - ["<<<", "some text into stdin"]
+          - [">", "stdout into a file"]
+          - ["2>", "stderr into a file"]
+          - ["2>&1", "stderr to where stdout goes"]
+        concepts: [redir.stdin, redir.here-string, redir.merge]

@@ -1,0 +1,476 @@
+id: shell-basics.first-commands.paths
+title: Paths and directories
+icon: arrow-right
+concepts: [fs.paths, cmd.cd, fs.mkdir, fs.touch, cmd.cat]
+reviewConcepts: [cmd.pwd, cmd.ls, cmd.echo, shell.errors]
+lessons:
+  - id: l1
+    exercises:
+      - type: concept
+        id: concept-paths
+        title: Paths
+        markdown: |
+          Directories sit inside other directories. A **path** names a place.
+          An **absolute** path starts with `/`, the top directory (the
+          **root**). A **relative** path starts from the working directory:
+          from `/home/learner`, `docs` means `/home/learner/docs`.
+
+          ```text
+          /
+          └── home
+              └── learner
+                  ├── docs
+                  └── notes.txt
+          ```
+        concepts: [fs.paths]
+
+      - type: concept
+        id: concept-cd
+        title: Moving around
+        markdown: |
+          `cd` (change directory) moves you to the path you give it. `cd` on
+          its own takes you back home.
+        code:
+          bash: |
+            cd docs
+            pwd
+            cd
+            pwd
+          hidden:
+            before: |
+              mkdir docs
+          verify: run
+          expectStdout: "/home/learner/docs\n/home/learner\n"
+        concepts: [cmd.cd, fs.paths]
+
+      - type: predict-output
+        id: predict-cd-twice
+        code:
+          bash: |
+            cd projects
+            cd web
+            pwd
+          hidden:
+            before: |
+              mkdir -p projects/web
+          verify: run
+        options:
+          - { id: a, text: "/home/learner/projects/web" }
+          - { id: b, text: "/home/learner/web", why: "The second `cd` starts from `projects`, where the first one left you." }
+          - { id: c, text: "web", why: "`pwd` always prints the full, absolute path." }
+        answer: a
+        explanation: "Each relative path starts from where you are now, so you end up in `projects/web`."
+        difficulty: 2
+        concepts: [cmd.cd, fs.paths, cmd.pwd]
+
+      - type: mcq
+        id: mcq-absolute
+        prompt: Which of these is an absolute path?
+        options:
+          - { id: a, text: "`/home/learner/docs`" }
+          - { id: b, text: "`docs`", why: "No leading `/`, so it's relative to the working directory." }
+          - { id: c, text: "`learner/docs`", why: "No leading `/`, so it's relative too." }
+        answer: a
+        explanation: "Absolute paths start with `/`, so they mean the same place wherever you are."
+        difficulty: 1
+        concepts: [fs.paths]
+
+      - type: concept
+        id: concept-dots
+        title: Shortcuts
+        markdown: |
+          | Name | Means |
+          |---|---|
+          | `..` | the directory above (the **parent**) |
+          | `.` | this directory |
+          | `~` | your home directory |
+        code:
+          bash: |
+            cd music/jazz
+            cd ..
+            pwd
+          hidden:
+            before: |
+              mkdir -p music/jazz
+          verify: run
+          expectStdout: "/home/learner/music\n"
+        concepts: [fs.paths, cmd.cd]
+
+      - type: predict-output
+        id: predict-up-two
+        code:
+          bash: |
+            cd photos/2024/summer
+            cd ../..
+            pwd
+          hidden:
+            before: |
+              mkdir -p photos/2024/summer
+          verify: run
+        options:
+          - { id: a, text: "/home/learner/photos" }
+          - { id: b, text: "/home/learner/photos/2024", why: "`../..` goes up two levels, not one." }
+          - { id: c, text: "/home/learner", why: "That would be three levels up: `../../..`." }
+        answer: a
+        explanation: "Each `..` is one level up: from `summer` to `2024`, then to `photos`."
+        difficulty: 3
+        concepts: [fs.paths, cmd.cd]
+
+      - type: fill-tokens
+        id: fill-cd-up
+        prompt: "Fill the blank so this prints `/home/learner/work`"
+        code:
+          bash: |
+            cd work/reports
+            cd ___1___
+            pwd
+          hidden:
+            before: |
+              mkdir -p work/reports
+          verify: run
+          expectStdout: "/home/learner/work\n"
+        blanks:
+          "1": { answer: [".."] }
+        bank: ["..", ".", "~", "/"]
+        explanation: "`..` is the parent of `reports`, which is `work`. `.` stays put, `~` goes home and `/` goes to the root."
+        difficulty: 2
+        concepts: [fs.paths, cmd.cd]
+
+      - type: decode-error
+        id: decode-cd-missing
+        prompt: What does this error mean?
+        code:
+          bash: |
+            cd Documents
+          verify: run
+          expectStderr: "cd: Documents: No such file or directory"
+          expectExitCode: 1
+        options:
+          - { id: a, text: "There's no `Documents` here to move into" }
+          - { id: b, text: "`cd` is not installed", why: "Then the error would be `command not found`." }
+          - { id: c, text: "You're not allowed into `Documents`", why: "That error would say `Permission denied`." }
+        answer: a
+        explanation: "The working directory has no `Documents`. Use `ls` to see what's there, and check the spelling."
+        difficulty: 2
+        concepts: [cmd.cd, shell.errors]
+
+      - type: true-false
+        id: tf-cd-home
+        prompt: "`cd ~` and `cd` on its own both take you to your home directory."
+        code:
+          bash: |
+            cd /
+            cd ~
+            pwd
+            cd /
+            cd
+            pwd
+          verify: run
+          expectStdout: "/home/learner\n/home/learner\n"
+        answer: true
+        explanation: "`~` is short for your home directory, and `cd` with no argument goes there too."
+        difficulty: 2
+        concepts: [cmd.cd, fs.paths]
+
+  - id: l2
+    exercises:
+      - type: concept
+        id: concept-mkdir
+        title: Making directories
+        markdown: |
+          `mkdir` (make directory) makes a new, empty directory. Give `ls` a
+          directory's name to see what's inside it.
+        code:
+          bash: |
+            mkdir games
+            ls
+            ls games
+          verify: run
+          expectStdout: "games\n"
+        concepts: [fs.mkdir, cmd.ls]
+
+      - type: concept
+        id: concept-touch
+        title: Making files
+        markdown: |
+          `touch` makes an empty file. You can give it several names at once.
+          (If the file already exists, `touch` leaves its contents alone.)
+        code:
+          bash: |
+            touch todo.txt ideas.txt
+            ls
+          verify: run
+          expectStdout: "ideas.txt\ntodo.txt\n"
+        concepts: [fs.touch]
+
+      - type: predict-output
+        id: predict-touch-inside
+        code:
+          bash: |
+            mkdir music
+            touch music/song.txt
+            ls music
+          verify: run
+        options:
+          - { id: a, text: "song.txt" }
+          - { id: b, text: "music", why: "`ls music` lists what's inside `music`, not `music` itself." }
+          - { id: c, text: "music/song.txt", why: "`ls` prints the names inside the directory, without the directory part." }
+        answer: a
+        explanation: "`touch music/song.txt` makes `song.txt` inside `music`, and `ls music` lists it."
+        difficulty: 2
+        concepts: [fs.touch, fs.mkdir, cmd.ls]
+
+      - type: mcq
+        id: mcq-make-file
+        prompt: "You want a new, empty file called `list.txt`. Which command?"
+        options:
+          - { id: a, text: "`touch list.txt`" }
+          - { id: b, text: "`mkdir list.txt`", why: "That makes a directory called `list.txt`, not a file." }
+          - { id: c, text: "`ls list.txt`", why: "`ls` only lists. It can't make anything." }
+        answer: a
+        explanation: "`touch` makes empty files. `mkdir` makes directories, whatever the name looks like."
+        difficulty: 1
+        concepts: [fs.touch, fs.mkdir]
+
+      - type: concept
+        id: concept-mkdir-p
+        title: mkdir -p
+        markdown: |
+          `mkdir trips/japan` fails if `trips` doesn't exist yet. The `-p`
+          option makes every missing directory along the path.
+        code:
+          bash: |
+            mkdir -p trips/japan/photos
+            ls trips/japan
+          verify: run
+          expectStdout: "photos\n"
+        concepts: [fs.mkdir, shell.options]
+
+      - type: decode-error
+        id: decode-mkdir-exists
+        prompt: Why does line 2 fail?
+        code:
+          bash: |
+            mkdir docs
+            mkdir docs
+          verify: run
+          expectStderr: "File exists"
+          expectExitCode: 1
+        options:
+          - { id: a, text: "Line 1 already made `docs`" }
+          - { id: b, text: "`mkdir` can only run once per script", why: "You can run `mkdir` as often as you like, with different names." }
+          - { id: c, text: "The name needs a `/` at the end", why: "`mkdir docs` and `mkdir docs/` do the same thing." }
+        answer: a
+        explanation: "`mkdir` won't make a directory that already exists. Line 1 made `docs`, so line 2 fails."
+        difficulty: 2
+        concepts: [fs.mkdir, shell.errors]
+
+      - type: spot-bug
+        id: spot-mkdir-nested
+        prompt: Tap the line that gives an error
+        code:
+          bash: |
+            mkdir site
+            cd site
+            mkdir css/fonts
+          verify: run
+          expectStderr: "No such file or directory"
+          expectExitCode: 1
+        answer: 3
+        explanation: "There's no `css` directory inside `site` yet. `mkdir -p css/fonts` would make both."
+        difficulty: 3
+        concepts: [fs.mkdir, cmd.cd]
+
+      - type: parsons
+        id: parsons-notes
+        prompt: "Arrange the lines to make a `notes` directory, go into it, make `today.txt`, then list it"
+        lines:
+          - { id: l1, text: "mkdir notes" }
+          - { id: l2, text: "cd notes" }
+          - { id: l3, text: "touch today.txt" }
+          - { id: l4, text: "ls" }
+        distractors:
+          - { id: d1, text: "cd today.txt" }
+          - { id: d2, text: "mkdir today.txt" }
+        answer: [l1, l2, l3, l4]
+        verify:
+          # Hidden checks: where we ended up, and that today.txt is a file (ls -F marks directories with /).
+          harness: |
+            {{solution}}
+            pwd
+            ls -F
+          mode: run
+          expectStdout: "today.txt\n/home/learner/notes\ntoday.txt\n"
+        explanation: "You can only `cd` into `notes` once it exists, and `ls` shows `today.txt` only after `touch` makes it."
+        difficulty: 2
+        concepts: [fs.mkdir, cmd.cd, fs.touch]
+
+      - type: fill-tokens
+        id: fill-mkdir-ls
+        prompt: "Fill the blanks so this prints `japan`"
+        code:
+          bash: |
+            ___1___ -p trips/japan
+            ___2___ trips
+          verify: run
+          expectStdout: "japan\n"
+        blanks:
+          "1": { answer: ["mkdir"] }
+          "2": { answer: ["ls"] }
+        bank: ["mkdir", "ls", "touch", "pwd", "cd"]
+        explanation: "`mkdir -p` makes `trips` and `japan` inside it. `ls trips` lists `japan`."
+        difficulty: 2
+        concepts: [fs.mkdir, cmd.ls]
+
+  - id: l3
+    exercises:
+      - type: concept
+        id: concept-cat
+        title: Reading files
+        markdown: |
+          `cat` prints what's inside a file. Give it several files and it
+          prints them one after another. (The name comes from
+          con**cat**enate, which means join together.)
+        code:
+          bash: |
+            cat todo.txt
+          hidden:
+            before: |
+              printf 'Buy milk\nCall Sam\n' > todo.txt
+          verify: run
+          expectStdout: "Buy milk\nCall Sam\n"
+        concepts: [cmd.cat]
+
+      - type: predict-output
+        id: predict-cat-two
+        prompt: "`a.txt` holds `Roses are red`. `b.txt` holds `Violets are blue`. What does this print?"
+        code:
+          bash: |
+            cat b.txt a.txt
+          hidden:
+            before: |
+              printf 'Roses are red\n' > a.txt
+              printf 'Violets are blue\n' > b.txt
+          verify: run
+        options:
+          - { id: a, text: "Violets are blue\nRoses are red" }
+          - { id: b, text: "Roses are red\nViolets are blue", why: "`cat` follows the order you give it, not alphabetical order." }
+          - { id: c, text: "b.txt\na.txt", why: "`cat` prints what's inside the files, not their names." }
+        answer: a
+        explanation: "`cat` prints `b.txt` first, then `a.txt`, in the order of its arguments."
+        difficulty: 2
+        concepts: [cmd.cat]
+
+      - type: mcq
+        id: mcq-read-file
+        prompt: "You want to read the text inside `recipe.txt`. Which command?"
+        options:
+          - { id: a, text: "`cat recipe.txt`" }
+          - { id: b, text: "`ls recipe.txt`", why: "`ls` prints the file's name, not what's inside it." }
+          - { id: c, text: "`cd recipe.txt`", why: "`cd` only goes into directories, and this is a file." }
+          - { id: d, text: "`echo recipe.txt`", why: "`echo` prints its argument, the words `recipe.txt`." }
+        answer: a
+        explanation: "`cat` prints a file's contents."
+        difficulty: 1
+        concepts: [cmd.cat]
+
+      - type: predict-output
+        id: predict-echo-vs-cat
+        prompt: "`greet.txt` holds the word `hello`. What does this print?"
+        code:
+          bash: |
+            echo greet.txt
+            cat greet.txt
+          hidden:
+            before: |
+              printf 'hello\n' > greet.txt
+          verify: run
+        options:
+          - { id: a, text: "greet.txt\nhello" }
+          - { id: b, text: "hello\nhello", why: "`echo` doesn't open the file. It prints the name you give it." }
+          - { id: c, text: "greet.txt\ngreet.txt", why: "`cat` opens the file and prints what's inside." }
+        answer: a
+        explanation: "`echo` prints the name you give it. `cat` opens the file and prints what's inside."
+        difficulty: 2
+        concepts: [cmd.cat, cmd.echo]
+
+      - type: concept
+        id: concept-errors
+        title: Reading errors
+        markdown: |
+          Error messages say **who** complained, **about what**, and **why**.
+          `cat: notes.txt: No such file or directory` means `cat` couldn't
+          find `notes.txt`. Check the spelling, then use `pwd` and `ls` to
+          check where you are and what's there.
+        concepts: [shell.errors]
+
+      - type: decode-error
+        id: decode-cat-missing
+        prompt: "What's the most likely problem?"
+        code:
+          bash: |
+            cat notse.txt
+          verify: run
+          expectStderr: "No such file or directory"
+          expectExitCode: 1
+        options:
+          - { id: a, text: "There's no `notse.txt` here. It's probably a typo." }
+          - { id: b, text: "The file is empty", why: "An empty file is fine: `cat` prints nothing, with no error." }
+          - { id: c, text: "`cat` needs an option like `-a`", why: "`cat` works with just a file name." }
+        answer: a
+        explanation: "`No such file or directory` means nothing has that name here. `notse` looks like a typo for `notes`."
+        difficulty: 1
+        concepts: [shell.errors, cmd.cat]
+
+      - type: true-false
+        id: tf-empty-vs-missing
+        prompt: "Both `cat` commands here fail with an error."
+        code:
+          bash: |
+            touch empty.txt
+            cat empty.txt
+            cat missing.txt
+          verify: run
+          expectStderr: "No such file or directory"
+          expectExitCode: 1
+        answer: false
+        explanation: "`empty.txt` exists, so `cat` prints its contents: nothing. Only `missing.txt` gives an error."
+        difficulty: 2
+        concepts: [cmd.cat, fs.touch, shell.errors]
+
+      - type: spot-bug
+        id: spot-cat-dir
+        prompt: Tap the line that gives an error
+        code:
+          bash: |
+            mkdir recipes
+            touch recipes/soup.txt
+            cat recipes
+          verify: run
+          expectStderr: "recipes"
+          expectExitCode: 1
+        answer: 3
+        explanation: "`recipes` is a directory, and `cat` only reads files. `cat recipes/soup.txt` would work."
+        difficulty: 2
+        concepts: [cmd.cat, fs.mkdir]
+
+      - type: fill-tokens
+        id: fill-cd-cat
+        prompt: "Fill the blanks to print the story in `books/story.txt`"
+        code:
+          bash: |
+            cd ___1___
+            ___2___ story.txt
+          hidden:
+            before: |
+              mkdir books
+              printf 'Once upon a time\n' > books/story.txt
+          verify: run
+          expectStdout: "Once upon a time\n"
+        blanks:
+          "1": { answer: ["books"] }
+          "2": { answer: ["cat"] }
+        bank: ["books", "cat", "story.txt", "ls", "echo"]
+        explanation: "`cd books` moves into the directory, then `cat story.txt` prints the file."
+        difficulty: 2
+        concepts: [cmd.cd, cmd.cat]

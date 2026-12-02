@@ -1,0 +1,436 @@
+id: shell-basics.first-commands.first-commands
+title: Your first commands
+icon: chat
+concepts: [shell.prompt, shell.args, cmd.echo, cmd.pwd, cmd.ls, shell.errors, shell.options]
+lessons:
+  - id: l1
+    exercises:
+      - type: concept
+        id: concept-shell
+        title: The shell
+        markdown: |
+          A **terminal** is a window where you type commands. The program
+          that reads and runs them is the **shell**. Here, that's **Bash**.
+
+          When the shell is ready, it shows a **prompt**, often ending in `$`.
+          You type a command after it and press Enter:
+
+          ```text
+          $ echo Hello
+          Hello
+          ```
+        code:
+          bash: |
+            echo Hello
+          verify: run
+          expectStdout: "Hello\n"
+        concepts: [shell.prompt, cmd.echo]
+
+      - type: mcq
+        id: mcq-prompt
+        prompt: "What does the `$` at the start of the line tell you?"
+        options:
+          - { id: a, text: The shell is ready for your next command }
+          - { id: b, text: "You must type `$` before every command", why: "The shell prints the `$`. You type only what comes after it." }
+          - { id: c, text: The last command failed, why: "The prompt looks the same after a success or a failure." }
+        answer: a
+        explanation: "The prompt is the shell saying \"your turn\". It's not part of the command."
+        difficulty: 1
+        concepts: [shell.prompt]
+
+      - type: true-false
+        id: tf-type-dollar
+        prompt: "To run `$ echo Hi` from a tutorial, you type the `$` too."
+        answer: false
+        explanation: "Tutorials show the `$` so you know it's a command. Type only `echo Hi`."
+        difficulty: 1
+        concepts: [shell.prompt]
+
+      - type: concept
+        id: concept-args
+        title: Commands and arguments
+        markdown: |
+          The first word on the line is the **command**. The words after it
+          are **arguments**, separated by spaces. `echo` prints its arguments,
+          with one space between each, then ends the line.
+        code:
+          bash: |
+            echo Good morning
+            echo Bash is here
+          verify: run
+          expectStdout: "Good morning\nBash is here\n"
+        concepts: [shell.args, cmd.echo]
+
+      - type: mcq
+        id: mcq-which-command
+        prompt: "In `echo good morning`, which word is the command?"
+        options:
+          - { id: a, text: "`echo`" }
+          - { id: b, text: "`good`", why: "`good` is the first argument. The command always comes first." }
+          - { id: c, text: "`morning`", why: "`morning` is the second argument." }
+        answer: a
+        explanation: "The first word is the command. `good` and `morning` are its two arguments."
+        difficulty: 1
+        concepts: [shell.args]
+
+      - type: predict-output
+        id: predict-two-echos
+        code:
+          bash: |
+            echo Hello
+            echo Bash
+          verify: run
+        options:
+          - { id: a, text: "Hello\nBash" }
+          - { id: b, text: "Hello Bash", why: "Each `echo` ends its line, so the second one starts on a new line." }
+          - { id: c, text: "echo Hello\necho Bash", why: "`echo` is the command. It prints its arguments, not itself." }
+        answer: a
+        explanation: "Each line is a separate command, and each `echo` prints one line."
+        difficulty: 1
+        concepts: [cmd.echo]
+
+      - type: fill-tokens
+        id: fill-echo
+        prompt: "Fill the blank so this prints `Hi there`"
+        code:
+          bash: |
+            ___1___ Hi there
+          verify: run
+          expectStdout: "Hi there\n"
+        blanks:
+          "1": { answer: ["echo"] }
+        bank: ["echo", "print", "say", "Hi"]
+        explanation: "`echo` prints its arguments. Bash has no `print` or `say` command."
+        difficulty: 1
+        concepts: [cmd.echo, shell.args]
+
+      - type: predict-output
+        id: predict-echo-words
+        code:
+          bash: |
+            echo one two three
+          verify: run
+        tiles: ["one", "two", "three", "echo"]
+        answer: "one two three"
+        explanation: "`echo` gets three arguments and prints them on one line, separated by spaces."
+        difficulty: 1
+        concepts: [cmd.echo, shell.args]
+
+      - type: match-pairs
+        id: pairs-shell-words
+        pairs:
+          - ["terminal", "the window you type in"]
+          - ["shell", "the program that runs commands"]
+          - ["prompt", "shows the shell is ready"]
+          - ["argument", "a word after the command"]
+        concepts: [shell.prompt, shell.args]
+
+  - id: l2
+    exercises:
+      - type: concept
+        id: concept-pwd
+        title: Where am I?
+        markdown: |
+          The shell always works **in** a directory (a folder). This is the
+          **working directory**. A new terminal starts in your **home
+          directory**. `pwd` (print working directory) shows where you are.
+        code:
+          bash: |
+            pwd
+          verify: run
+          expectStdout: "/home/learner\n"
+        concepts: [cmd.pwd]
+
+      - type: fill-tokens
+        id: fill-pwd
+        prompt: "Fill the blank so this prints the working directory, `/home/learner`"
+        code:
+          bash: |
+            ___1___
+          verify: run
+          expectStdout: "/home/learner\n"
+        blanks:
+          "1": { answer: ["pwd"] }
+        bank: ["pwd", "ls", "where", "dir"]
+        explanation: "`pwd` prints the working directory. `ls` lists what's in it instead."
+        difficulty: 1
+        concepts: [cmd.pwd]
+
+      - type: concept
+        id: concept-ls
+        title: What's here?
+        markdown: |
+          `ls` (list) shows what's in the working directory: files and other
+          directories. In these lessons each name goes on its own line, in
+          alphabetical order. In a real terminal, `ls` may fit several names
+          on one line.
+        code:
+          bash: |
+            ls
+          hidden:
+            before: |
+              mkdir docs
+              touch notes.txt todo.txt
+          verify: run
+          expectStdout: "docs\nnotes.txt\ntodo.txt\n"
+        concepts: [cmd.ls]
+
+      - type: predict-output
+        id: predict-ls-sorted
+        prompt: "This directory has `zebra.txt`, `apple.txt` and a directory called `music`. What does `ls` print?"
+        code:
+          bash: |
+            ls
+          hidden:
+            before: |
+              touch zebra.txt apple.txt
+              mkdir music
+          verify: run
+        options:
+          - { id: a, text: "apple.txt\nmusic\nzebra.txt" }
+          - { id: b, text: "zebra.txt\napple.txt\nmusic", why: "`ls` sorts names alphabetically, not by when they were made." }
+          - { id: c, text: "apple.txt\nzebra.txt", why: "Directories are listed too, mixed in with the files." }
+        answer: a
+        explanation: "`ls` lists files and directories together, sorted by name."
+        difficulty: 2
+        concepts: [cmd.ls]
+
+      - type: mcq
+        id: mcq-ls-empty
+        prompt: "This directory is empty. What does `ls` print?"
+        code:
+          bash: |
+            ls
+          verify: run
+          expectStdout: ""
+        options:
+          - { id: a, text: Nothing at all }
+          - { id: b, text: "An error: `no files`", why: "An empty directory isn't an error. There's just nothing to list." }
+          - { id: c, text: "`.`", why: "`ls` hides names starting with `.`, so you won't see it here." }
+        answer: a
+        explanation: "With nothing to list, `ls` prints nothing and the prompt comes straight back."
+        difficulty: 2
+        concepts: [cmd.ls]
+
+      - type: decode-error
+        id: decode-not-found
+        prompt: What went wrong?
+        code:
+          bash: |
+            pwdd
+          verify: run
+          expectStderr: "pwdd: command not found"
+          expectExitCode: 127
+        options:
+          - { id: a, text: "There's no command called `pwdd`. It's a typo for `pwd`." }
+          - { id: b, text: "The working directory doesn't exist", why: "The message says the command wasn't found, not a directory." }
+          - { id: c, text: "`pwd` needs an argument", why: "`pwd` works with no arguments. The problem is the spelling." }
+        answer: a
+        explanation: "`command not found` means the shell has no command by that name. Check the spelling."
+        difficulty: 1
+        concepts: [shell.errors, cmd.pwd]
+
+      - type: spot-bug
+        id: spot-typo
+        prompt: Tap the line that gives an error
+        code:
+          bash: |
+            echo Start
+            lss
+            echo End
+          verify: run
+          expectStdout: "Start\nEnd\n"
+          expectStderr: "line 2: lss: command not found"
+        answer: 2
+        explanation: "There's no command called `lss`, so line 2 fails with `command not found`."
+        difficulty: 1
+        concepts: [shell.errors, cmd.ls]
+
+      - type: true-false
+        id: tf-keeps-going
+        prompt: "Line 2 fails, but this script still prints `three`."
+        code:
+          bash: |
+            echo one
+            ech two
+            echo three
+          verify: run
+          expectStdout: "one\nthree\n"
+          expectStderr: "ech: command not found"
+        answer: true
+        explanation: "Bash prints the error for line 2, then carries on with the next line."
+        difficulty: 2
+        concepts: [shell.errors, cmd.echo]
+
+      - type: match-pairs
+        id: pairs-first-commands
+        pairs:
+          - ["echo", "prints its arguments"]
+          - ["pwd", "shows where you are"]
+          - ["ls", "lists what's here"]
+        concepts: [cmd.echo, cmd.pwd, cmd.ls]
+
+  - id: l3
+    exercises:
+      - type: concept
+        id: concept-options
+        title: Options
+        markdown: |
+          **Options** change what a command does. They start with `-`.
+          `ls` hides names that start with a dot, like `.config`. These are
+          **hidden** files. `ls -a` lists **all** of them. `.` and `..` are
+          special: they stand for this directory and the one above it.
+        code:
+          bash: |
+            ls -a
+          hidden:
+            before: |
+              touch .config notes.txt
+          verify: run
+          expectStdout: ".\n..\n.config\nnotes.txt\n"
+        concepts: [shell.options, cmd.ls]
+
+      - type: predict-output
+        id: predict-hidden
+        prompt: "This directory has `diary.txt` and `.secret`. What does `ls` print?"
+        code:
+          bash: |
+            ls
+          hidden:
+            before: |
+              touch .secret diary.txt
+          verify: run
+        options:
+          - { id: a, text: "diary.txt" }
+          - { id: b, text: ".secret\ndiary.txt", why: "Without `-a`, names starting with `.` are hidden." }
+          - { id: c, text: ".\n..\n.secret\ndiary.txt", why: "That's what `ls -a` prints." }
+        answer: a
+        explanation: "`.secret` starts with a dot, so plain `ls` hides it."
+        difficulty: 2
+        concepts: [cmd.ls, shell.options]
+
+      - type: mcq
+        id: mcq-show-hidden
+        prompt: Which command shows hidden files too?
+        options:
+          - { id: a, text: "`ls -a`" }
+          - { id: b, text: "`ls a`", why: "Without the `-`, `a` is an argument: `ls` looks for something called `a`." }
+          - { id: c, text: "`ls -hidden`", why: "There's no such option. The one for all files is `-a`." }
+        answer: a
+        explanation: "The `-` marks `a` as an option. `-a` means show all files, including hidden ones."
+        difficulty: 1
+        concepts: [shell.options]
+
+      - type: fill-tokens
+        id: fill-ls-a
+        prompt: "Fill the blank so the hidden file `.bashrc` is listed too"
+        code:
+          bash: |
+            ls ___1___
+          hidden:
+            before: |
+              touch .bashrc notes.txt
+          verify: run
+          expectStdout: ".\n..\n.bashrc\nnotes.txt\n"
+        blanks:
+          "1": { answer: ["-a"] }
+        bank: ["-a", "a", "all", "-e"]
+        explanation: "`-a` is the option for all files. Plain `a` or `all` would be names of things to list."
+        difficulty: 2
+        concepts: [shell.options, cmd.ls]
+
+      - type: concept
+        id: concept-spaces
+        title: Spaces and quotes
+        markdown: |
+          Spaces separate arguments, so extra spaces disappear: on line 1,
+          `echo` gets two arguments and puts one space between them.
+          **Quotes** keep text together as one argument, spaces and all.
+        code:
+          bash: |
+            echo Hello,    world
+            echo "Hello,    world"
+          verify: run
+          expectStdout: "Hello, world\nHello,    world\n"
+        concepts: [shell.args, cmd.echo]
+
+      - type: predict-output
+        id: predict-spaces
+        code:
+          bash: |
+            echo red    green
+          verify: run
+        options:
+          - { id: a, text: "red green" }
+          - { id: b, text: "red    green", why: "Without quotes, the spaces only separate the two arguments. `echo` puts one space back." }
+          - { id: c, text: "red\ngreen", why: "`echo` prints all its arguments on the same line." }
+        answer: a
+        explanation: "`echo` gets `red` and `green` as two arguments and prints them with one space."
+        difficulty: 2
+        concepts: [shell.args, cmd.echo]
+
+      - type: true-false
+        id: tf-quotes
+        prompt: These two lines print the same thing.
+        code:
+          bash: |
+            echo "a   b"
+            echo a   b
+          verify: run
+          expectStdout: "a   b\na b\n"
+        answer: false
+        explanation: "The quotes make `a   b` one argument, spaces included. Without them, `echo` gets `a` and `b`."
+        difficulty: 2
+        concepts: [shell.args, cmd.echo]
+
+      - type: concept
+        id: concept-echo-n
+        title: echo -n
+        markdown: |
+          `echo` has options too. `echo -n` prints its arguments but doesn't
+          end the line, so the next output carries on right after it.
+        code:
+          bash: |
+            echo -n "Loading... "
+            echo done
+          verify: run
+          expectStdout: "Loading... done\n"
+        concepts: [shell.options, cmd.echo]
+
+      - type: predict-output
+        id: predict-echo-n
+        code:
+          bash: |
+            echo -n "Ready, "
+            echo -n "steady, "
+            echo go
+          verify: run
+        options:
+          - { id: a, text: "Ready, steady, go" }
+          - { id: b, text: "Ready,\nsteady,\ngo", why: "`-n` stops `echo` from ending the line." }
+          - { id: c, text: "-n Ready, -n steady, go", why: "`-n` is an option, so `echo` doesn't print it." }
+        answer: a
+        explanation: "The first two `echo`s don't end the line, so all three print on one line."
+        difficulty: 2
+        concepts: [shell.options, cmd.echo]
+
+      - type: compiles
+        id: compiles-open-quote
+        prompt: Will Bash run this script without a syntax error?
+        code:
+          bash: |
+            echo "Hello
+            echo Bye
+          verify: compile-fail
+          expectErrorMessage: "unexpected EOF while looking for matching"
+        answer: false
+        followUp:
+          prompt: What will Bash complain about?
+          options:
+            - { id: a, text: "unexpected EOF while looking for matching `\"'" }
+            - { id: b, text: "echo: command not found" }
+            - { id: c, text: "Bye: No such file or directory" }
+          answer: a
+        explanation: "The quote on line 1 never closes. Bash reads to the end of the file (EOF) looking for the closing `\"`."
+        difficulty: 3
+        concepts: [shell.args, shell.errors]

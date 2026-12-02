@@ -1,0 +1,13 @@
+id: shell-basics.first-commands
+title: First commands
+description: Meet the shell, look around, and make, copy, move and delete files.
+colour: teal
+guidebook: guidebook.md
+bookRef: https://www.gnu.org/software/bash/manual/html_node/What-is-a-shell_003f.html
+path:
+  - level: level-01-first-commands
+  - level: level-02-paths
+  - chest
+  - level: level-03-files
+  - practice
+  - checkpoint: checkpoint-first-commands

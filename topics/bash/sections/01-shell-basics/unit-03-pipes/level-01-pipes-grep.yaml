@@ -1,0 +1,357 @@
+id: shell-basics.pipes.grep
+title: Pipes and grep
+icon: filter
+concepts: [pipe.basic, cmd.grep, cmd.wc, cmd.head-tail]
+lessons:
+  - id: l1
+    exercises:
+      - type: concept
+        id: concept-pipe
+        title: The pipe
+        markdown: |
+          The **pipe**, `|`, sends the output of the command on its left into the
+          command on its right. Nothing is printed in between.
+
+          Here `printf` prints three lines (`\n` starts a new line), and `grep c`
+          keeps only the lines that contain `c`.
+        code:
+          bash: |
+            printf 'cat\ndog\ncow\n' | grep c
+          verify: run
+          expectStdout: "cat\ncow\n"
+        concepts: [pipe.basic, cmd.grep]
+
+      - type: mcq
+        id: mcq-pipe-does
+        prompt: "What does `|` do in `printf 'a\\nb\\n' | grep a`?"
+        options:
+          - { id: a, text: "Sends the output of `printf` into `grep`" }
+          - { id: b, text: "Runs `grep` only if `printf` worked", why: "That's `&&`, which you'll meet later in this unit. A pipe passes data along." }
+          - { id: c, text: "Saves the output in a file called `grep`", why: "That's what `>` does. `|` connects two commands." }
+        answer: a
+        explanation: "A pipe connects two commands: the output of the left one becomes the input of the right one."
+        concepts: [pipe.basic]
+
+      - type: concept
+        id: concept-grep
+        title: Finding lines with grep
+        markdown: |
+          `grep word file` prints every line of the file that contains `word`.
+          Without a file name, `grep` reads its input instead, which is how it
+          works after a pipe.
+        code:
+          bash: |
+            grep error log.txt
+          hidden:
+            before: |
+              printf 'start\nerror: disk full\nok\nerror: no network\n' > log.txt
+          verify: run
+          expectStdout: "error: disk full\nerror: no network\n"
+        concepts: [cmd.grep]
+
+      - type: predict-output
+        id: predict-grep-all
+        code:
+          bash: |
+            printf 'red\ngreen\nblue\n' | grep e
+          verify: run
+        options:
+          - { id: a, text: "red\ngreen\nblue" }
+          - { id: b, text: "red\ngreen", why: "`blue` ends in `e`, so it matches too." }
+          - { id: c, text: "e\ne\ne", why: "`grep` prints the whole matching line, not just the part that matched." }
+        answer: a
+        explanation: "All three words contain an `e`, so `grep e` keeps every line."
+        concepts: [pipe.basic, cmd.grep]
+
+      - type: true-false
+        id: tf-grep-whole-line
+        prompt: "`grep` prints the whole line that matched, not just the matching word."
+        answer: true
+        explanation: "`grep` is a line filter: each line either passes through as it is, or is dropped."
+        concepts: [cmd.grep]
+
+      - type: predict-output
+        id: predict-grep-case
+        prompt: "`log.txt` has the lines `Error: disk full`, `ok` and `error: no network`. What does this print?"
+        code:
+          bash: |
+            grep error log.txt
+          hidden:
+            before: |
+              printf 'Error: disk full\nok\nerror: no network\n' > log.txt
+          verify: run
+        options:
+          - { id: a, text: "error: no network" }
+          - { id: b, text: "Error: disk full\nerror: no network", why: "`grep` cares about case: `Error` with a capital E is not `error`." }
+          - { id: c, text: "Error: disk full", why: "That line has a capital E, so `error` doesn't match it." }
+        answer: a
+        explanation: "By default `grep` is case-sensitive, so only the line with a lowercase `error` matches."
+        concepts: [cmd.grep]
+
+      - type: fill-tokens
+        id: fill-pipe-grep
+        prompt: Fill the blanks to print only the words that contain `b`
+        code:
+          bash: |
+            printf 'ant\nbee\nbat\n' ___1___ grep ___2___
+          verify: run
+          expectStdout: "bee\nbat\n"
+        blanks:
+          "1": { answer: ["|"] }
+          "2": { answer: ["b"] }
+        bank: ["|", "b", ">", "a"]
+        explanation: "`|` sends the three words into `grep`, and `grep b` keeps the lines with a `b`."
+        concepts: [pipe.basic, cmd.grep]
+
+      - type: mcq
+        id: mcq-grep-order
+        prompt: "Which command prints the lines of `names.txt` that contain `Sam`?"
+        options:
+          - { id: a, code: "grep Sam names.txt" }
+          - { id: b, code: "grep names.txt Sam", why: "The word to look for comes first, then the file." }
+          - { id: c, code: "cat Sam | grep names.txt", why: "This tries to print a file called `Sam` and look for the text `names.txt` in it." }
+        answer: a
+        explanation: "`grep` takes the pattern first, then the file to search."
+        concepts: [cmd.grep]
+
+  - id: l2
+    exercises:
+      - type: concept
+        id: concept-grep-options
+        title: Three grep options
+        markdown: |
+          | Option | What it does |
+          |---|---|
+          | `-i` | ignores upper and lower case |
+          | `-v` | keeps the lines that do **not** match |
+          | `-c` | prints how many lines match |
+
+          Options go before the word you search for.
+        code:
+          bash: |
+            grep -i error log.txt
+          hidden:
+            before: |
+              printf 'Error: disk full\nok\nerror: no network\n' > log.txt
+          verify: run
+          expectStdout: "Error: disk full\nerror: no network\n"
+        concepts: [cmd.grep]
+
+      - type: predict-output
+        id: predict-grep-v
+        prompt: "`todo.txt` has the lines `buy milk`, `# old`, `call mum` and `# done`. What does this print?"
+        code:
+          bash: |
+            grep -v '#' todo.txt
+          hidden:
+            before: |
+              printf 'buy milk\n# old\ncall mum\n# done\n' > todo.txt
+          verify: run
+        options:
+          - { id: a, text: "buy milk\ncall mum" }
+          - { id: b, text: "# old\n# done", why: "Those are the lines that match. `-v` turns the filter around." }
+          - { id: c, text: "2", why: "Counting is `-c`. `-v` prints the lines themselves." }
+        answer: a
+        explanation: "`-v` keeps the lines that do not contain `#`."
+        concepts: [cmd.grep]
+
+      - type: predict-output
+        id: predict-grep-c
+        code:
+          bash: |
+            printf 'yes\nno\nyes\nyes\n' |
+              grep -c yes
+          verify: run
+        options:
+          - { id: a, text: "3" }
+          - { id: b, text: "yes\nyes\nyes", why: "`-c` prints a count instead of the lines." }
+          - { id: c, text: "4", why: "Only the lines that match are counted. `no` doesn't match." }
+        answer: a
+        explanation: "Three of the four lines contain `yes`, so `grep -c` prints `3`."
+        concepts: [cmd.grep, pipe.basic]
+
+      - type: match-pairs
+        id: pairs-grep
+        pairs:
+          - ["grep -i", "ignore case"]
+          - ["grep -v", "lines that don't match"]
+          - ["grep -c", "count matching lines"]
+          - ["|", "send output to the next command"]
+        concepts: [cmd.grep, pipe.basic]
+
+      - type: fill-tokens
+        id: fill-grep-v
+        prompt: "Fill the blank to print the settings in `app.conf` without the comment lines that contain `#`"
+        code:
+          bash: |
+            grep ___1___ '#' app.conf
+          hidden:
+            before: |
+              printf '# colours\ntheme=dark\n# size\nfont=14\n' > app.conf
+          verify: run
+          expectStdout: "theme=dark\nfont=14\n"
+        blanks:
+          "1": { answer: ["-v"] }
+        bank: ["-v", "-i", "-c"]
+        explanation: "`-v` keeps only the lines that don't contain `#`."
+        concepts: [cmd.grep]
+
+      - type: true-false
+        id: tf-grep-c-lines
+        prompt: "`grep -c cat pets.txt` prints the lines that contain `cat`."
+        answer: false
+        explanation: "`-c` prints only a number: how many lines matched."
+        concepts: [cmd.grep]
+
+      - type: compiles
+        id: compiles-trailing-pipe
+        prompt: Is this valid Bash?
+        code:
+          bash: |
+            printf 'a\nb\n' |
+          verify: compile-fail
+          expectErrorMessage: "unexpected end of file"
+        answer: false
+        followUp:
+          prompt: What's wrong?
+          options:
+            - { id: a, text: "Nothing comes after the `|`" }
+            - { id: b, text: "`printf` can't be used with a pipe", why: "Any command that prints can go on the left of a pipe." }
+            - { id: c, text: "The text needs double quotes", why: "Single quotes are fine here." }
+          answer: a
+        explanation: "A pipe needs a command on both sides. A line ending in `|` tells Bash the pipeline goes on, but the file ends first."
+        concepts: [pipe.basic]
+
+      - type: predict-output
+        id: predict-grep-iv
+        code:
+          bash: |
+            printf 'Tea\ncoffee\ntea\n' |
+              grep -iv tea
+          verify: run
+        options:
+          - { id: a, text: "coffee" }
+          - { id: b, text: "Tea\ntea", why: "`-v` drops the matching lines instead of keeping them." }
+          - { id: c, text: "Tea\ncoffee", why: "With `-i`, `Tea` matches `tea` too, so `-v` drops it." }
+        answer: a
+        explanation: "`-i` makes `Tea` and `tea` both match, and `-v` keeps what's left. You can join options: `-iv` is `-i -v`."
+        difficulty: 3
+        concepts: [cmd.grep]
+
+  - id: l3
+    exercises:
+      - type: concept
+        id: concept-wc
+        title: Counting lines
+        markdown: |
+          `wc -l` counts the lines it reads. Put it at the end of a pipe to count
+          whatever came before it.
+        code:
+          bash: |
+            printf 'a\nb\nc\n' | wc -l
+          verify: run
+          expectStdout: "3\n"
+        concepts: [cmd.wc, pipe.basic]
+
+      - type: concept
+        id: concept-head-tail
+        title: First and last lines
+        markdown: |
+          `head -n 2` keeps the first 2 lines. `tail -n 2` keeps the last 2.
+          Without `-n`, both show 10 lines.
+        code:
+          bash: |
+            printf '1\n2\n3\n4\n5\n' | head -n 2
+            printf '1\n2\n3\n4\n5\n' | tail -n 2
+          verify: run
+          expectStdout: "1\n2\n4\n5\n"
+        concepts: [cmd.head-tail]
+
+      - type: predict-output
+        id: predict-tail-head
+        code:
+          bash: |
+            printf '1\n2\n3\n4\n5\n' |
+              tail -n 2 |
+              head -n 1
+          verify: run
+        options:
+          - { id: a, text: "4" }
+          - { id: b, text: "1", why: "`head` only sees what `tail` passed on: `4` and `5`." }
+          - { id: c, text: "5", why: "`head -n 1` keeps the first of the two lines, `4`." }
+        answer: a
+        explanation: "`tail -n 2` passes on `4` and `5`, then `head -n 1` keeps the first of those."
+        concepts: [cmd.head-tail, pipe.basic]
+
+      - type: predict-output
+        id: predict-grep-wc
+        prompt: "`fruit.txt` has the lines `apple`, `banana`, `cherry` and `grape`. What does this print?"
+        code:
+          bash: |
+            grep a fruit.txt | wc -l
+          hidden:
+            before: |
+              printf 'apple\nbanana\ncherry\ngrape\n' > fruit.txt
+          verify: run
+        options:
+          - { id: a, text: "3" }
+          - { id: b, text: "4", why: "`cherry` has no `a`, so it never reaches `wc`." }
+          - { id: c, text: "apple\nbanana\ngrape", why: "`wc -l` replaces the lines with a count." }
+        answer: a
+        explanation: "`grep a` passes on 3 lines, and `wc -l` counts them. `grep -c a fruit.txt` gives the same answer."
+        concepts: [cmd.wc, cmd.grep, pipe.basic]
+
+      - type: mcq
+        id: mcq-head-default
+        prompt: "How many lines does `head notes.txt` show, if the file is long?"
+        options:
+          - { id: a, text: "10" }
+          - { id: b, text: "1", why: "One line would be `head -n 1`." }
+          - { id: c, text: "All of them", why: "That's what `cat` does. `head` stops early." }
+        answer: a
+        explanation: "Without `-n`, `head` and `tail` show 10 lines."
+        concepts: [cmd.head-tail]
+
+      - type: fill-tokens
+        id: fill-tail
+        prompt: Fill the blank to print the last 3 lines of `log.txt`
+        code:
+          bash: |
+            ___1___ -n 3 log.txt
+          hidden:
+            before: |
+              printf 'boot\nlogin\nread\nsave\nquit\n' > log.txt
+          verify: run
+          expectStdout: "read\nsave\nquit\n"
+        blanks:
+          "1": { answer: ["tail"] }
+        bank: ["tail", "head", "wc"]
+        explanation: "`tail` shows the end of its input; `head` would show `boot`, `login` and `read`."
+        concepts: [cmd.head-tail]
+
+      - type: parsons
+        id: parsons-first-four
+        prompt: "`log.txt` has 6 lines. Arrange a pipeline that counts how many of the first 4 lines contain `ok`"
+        lines:
+          - { id: l1, text: "head -n 4 log.txt |" }
+          - { id: l2, text: "grep ok |" }
+          - { id: l3, text: "wc -l" }
+        distractors:
+          - { id: d1, text: "tail -n 4 log.txt |" }
+          - { id: d2, text: "grep -v ok |" }
+        answer: [l1, l2, l3]
+        verify:
+          harness: |
+            printf 'ok\nok\nok\nfail\nfail\nok\n' > log.txt
+            {{solution}}
+          mode: run
+          expectStdout: "3\n"
+        explanation: "First cut the file down to 4 lines, then keep the `ok` lines, then count them. A line ending in `|` carries the pipe on to the next line."
+        concepts: [cmd.head-tail, cmd.grep, cmd.wc, pipe.basic]
+
+      - type: true-false
+        id: tf-wc-words
+        prompt: "`wc -l` counts the words in its input."
+        answer: false
+        explanation: "The `-l` means lines. Plain `wc` prints lines, words and characters together."
+        concepts: [cmd.wc]

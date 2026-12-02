@@ -1,7 +1,8 @@
-# Code Nybbles
+# Brain Nybbles
 
-Learn Rust in bite-sized daily lessons. A mobile-first, offline-capable PWA with a Duolingo-style path,
-streaks and exercises built for reading, predicting, assembling and fixing Rust code.
+Learn in bite-sized daily lessons. A mobile-first, offline-capable PWA with a Duolingo-style path,
+streaks and exercises built for reading, predicting, assembling and fixing code. The courses are Rust and
+the Bash shell; with more than one topic, a course switcher appears in the top bar.
 
 Hosted at <https://pansapiens.github.io/code-nybbles/>. Not an official Rust project.
 
@@ -10,11 +11,12 @@ Hosted at <https://pansapiens.github.io/code-nybbles/>. Not an official Rust pro
 
 ## Development
 
-Requires Node 24 and pnpm 10. Rust stable is needed for content verification (from M1).
+Requires Node 24 and pnpm 10. Content verification needs Rust (rustup) and Bash.
 
 ```sh
 pnpm install
 pnpm content:build       # validate topics/<id>/, verify every snippet, write app/public/content/<id>/
+                         # (the flavour's topics; one topic: pnpm content:build --topic bash)
 pnpm dev                 # dev server at http://localhost:5173/code-nybbles/
 pnpm test                # unit tests (all workspace packages)
 pnpm type-check
@@ -24,7 +26,11 @@ pnpm build               # content build + type-check + production build to app/
 `pnpm content:check` validates content without compiling snippets. Snippets are compiled with the toolchain
 pinned in `tools/languages/rust/rust-toolchain.toml` (rustup installs it on first use). If linking fails because
 the `cc` on your PATH can't link Rust's std (for example a conda/micromamba gcc), point it at the system
-compiler: `export RUST_VERIFY_LINKER=/usr/bin/gcc`.
+compiler: `export RUST_VERIFY_LINKER=/usr/bin/gcc`. Bash snippets run with the system `bash` in a scratch
+directory with a clean environment (`tools/languages/bash/adapter.ts`).
+
+A flavour file (`flavours/brain-nybbles.yaml`) sets the app's name, description, base path and topics.
+`FLAVOUR=<name>` picks another file in `flavours/` for both the content build and the app build.
 
 In `app/`:
 
@@ -63,10 +69,12 @@ A tag such as `v0.1` runs the same build in CI and attaches `code-nybbles-v0.1.a
 | `app/src/domain/` | Pure TypeScript game rules (streak, XP, economy, SRS, grading), no framework imports |
 | `app/src/db/` | Dexie (IndexedDB) schema |
 | `tools/content-build/` | Content zod schema (shared with the app), validation, cross-checks, JSON bundles, snippet verification |
-| `tools/languages/rust/` | Pinned Rust toolchain and the verification cache |
+| `tools/languages/<lang>/` | Language adapters: how snippets are checked and run (Rust: pinned toolchain) |
+| `flavours/` | App builds: name, description, base path, topics |
 | `topics/<id>/` | One topic's course content (YAML + Markdown), licence and attributions (plans/04) |
 
 ## Licence
 
 App code, tools and Rust code snippets: MIT OR Apache-2.0 ([`LICENSE-MIT`](LICENSE-MIT),
-[`LICENSE-APACHE`](LICENSE-APACHE)). Lesson content: CC BY-SA 4.0 ([`topics/rust/LICENSE`](topics/rust/LICENSE)).
+[`LICENSE-APACHE`](LICENSE-APACHE)). Lesson content: CC BY-SA 4.0 ([`topics/rust/LICENSE`](topics/rust/LICENSE),
+[`topics/bash/LICENSE`](topics/bash/LICENSE)).

@@ -5,8 +5,9 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { test } from 'node:test'
 import { stringify } from 'yaml'
-import { shownErrorLine } from './adapter.ts'
+import { shownErrorLine, type Case } from './adapter.ts'
 import { buildContent, roteCodes } from './build.ts'
+import bash from '../languages/bash/adapter.ts'
 import rust from '../languages/rust/adapter.ts'
 
 /** Write a one-level course to a temp dir; `exercises` replace the default valid one. `language: null` drops the adapter. */
@@ -320,4 +321,17 @@ test('code is authored under its language key and must match the topic language'
   assert.deepEqual([ex.code.lang, ex.code.source], ['rust', 'println!("hi");'])
   const bash = { ...predict('a'), code: { bash: 'echo hi', verify: 'run' } }
   assert.match(await errors([bash]), /code is `bash:` but this topic's language is rust/)
+})
+
+test('bash runs in a scratch home with a clean environment, and syntax errors report their line', async () => {
+  const out = (source: string, mode: Case['mode'] = 'run') =>
+    bash.execute({ id: 'b', source, mode, options: {} }, mkdtempSync(join(tmpdir(), 'cn-bash-')))
+  const r = await out('pwd; echo "$HOME"; echo oops >&2; echo "${SECRET:-unset}"; exit 3\n')
+  assert.equal(r.stdout, '/home/learner\n/home/learner\nunset\n')
+  assert.equal(r.stderr, 'oops\n')
+  assert.equal(r.exitCode, 3)
+  const bad = await out('echo hi\nif true; then\n', 'compile-fail')
+  assert.equal(bad.compiled, false)
+  assert.equal(bash.errorLine!(bad.compilerOutput), 3)
+  assert.match((await out('nosuchcmd\n')).stderr!, /^main\.sh: line 1: nosuchcmd: command not found/)
 })

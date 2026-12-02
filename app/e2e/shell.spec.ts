@@ -5,6 +5,7 @@ import { expect, type Page, test } from '@playwright/test'
 async function onboard(page: Page) {
   await page.goto('./welcome')
   await page.getByRole('button', { name: 'Get started' }).click()
+  await page.getByRole('button', { name: 'Rust', exact: true }).click()
   await page.getByRole('button', { name: 'I am new to programming' }).click()
   await page.getByRole('button', { name: 'Continue' }).click()
   await page.getByRole('button', { name: 'Skip' }).click()
@@ -13,8 +14,9 @@ async function onboard(page: Page) {
 
 test('first launch goes through onboarding into the first lesson', async ({ page }) => {
   await page.goto('./')
-  await expect(page.getByRole('heading', { name: 'Welcome to Code Nybbles' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Welcome to Brain Nybbles' })).toBeVisible()
   await page.getByRole('button', { name: 'Get started' }).click()
+  await page.getByRole('button', { name: 'Rust', exact: true }).click()
   await page.getByRole('button', { name: 'I am new to programming' }).click()
   await page.getByRole('button', { name: '30 XP' }).click()
   await page.getByRole('button', { name: 'Continue' }).click()
@@ -304,6 +306,7 @@ test.describe('jump ahead from a locked checkpoint', () => {
 test('onboarding offers a placement test once you already know a language', async ({ page }) => {
   await page.goto('./')
   await page.getByRole('button', { name: 'Get started' }).click()
+  await page.getByRole('button', { name: 'Rust', exact: true }).click()
   await page.getByRole('button', { name: 'I know another language' }).click()
   await page.getByRole('button', { name: 'Continue' }).click()
   await page.getByRole('button', { name: 'Skip' }).click()
@@ -360,4 +363,21 @@ test('a daily reminder downloads as a calendar event', async ({ page }) => {
   expect(ics).toContain('RRULE:FREQ=DAILY')
   expect(ics).toContain('T193000')
   expect(ics).not.toMatch(/DTSTART:[^\r\n]*Z/)
+})
+
+test('a second course has its own path, and the switcher moves between courses', async ({ page }) => {
+  await onboard(page)
+  await page.goto('./')
+  await page.getByRole('button', { name: 'Rust course. Switch course' }).click()
+  await page.getByRole('button', { name: 'Add a course' }).click()
+  await page.getByRole('button', { name: 'Bash', exact: true }).click()
+  await page.getByRole('button', { name: 'I have never used a terminal' }).click()
+  await expect(page.getByRole('button', { name: 'Quit lesson' })).toBeVisible()
+  await page.goto('./')
+  await expect(page.getByRole('button', { name: 'Bash course. Switch course' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Hello, Rust' })).toHaveCount(0)
+  await page.getByRole('button', { name: 'Bash course. Switch course' }).click()
+  await page.getByRole('button', { name: /^Rust · / }).click()
+  await expect(page.getByRole('button', { name: 'Rust course. Switch course' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Hello, Rust' })).toBeVisible()
 })

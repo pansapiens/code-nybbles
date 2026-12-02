@@ -1,0 +1,13 @@
+id: shell-basics.redirection
+title: Redirection
+description: Send a command's output and errors into files, and feed files and text into commands.
+colour: teal
+guidebook: guidebook.md
+bookRef: https://www.gnu.org/software/bash/manual/html_node/Redirections.html
+path:
+  - level: level-01-into-files
+  - level: level-02-two-streams
+  - chest
+  - level: level-03-merge-and-input
+  - practice
+  - checkpoint: checkpoint-redirection

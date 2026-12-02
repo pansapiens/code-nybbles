@@ -1,8 +1,8 @@
 <template>
   <main class="view stack onboarding">
     <template v-if="step === 'welcome'">
-      <h1>Welcome to Code Nybbles</h1>
-      <p>{{ topic.text('intro') }}</p>
+      <h1>Welcome to {{ APP_NAME }}</h1>
+      <p>{{ topic.multi ? APP_DESCRIPTION : topic.text('intro') }}</p>
       <DuoButton block @click="step = topic.multi ? 'topic' : 'experience'">Get started</DuoButton>
     </template>
 
@@ -51,6 +51,7 @@
 </template>
 
 <script setup lang="ts">
+import { APP_DESCRIPTION, APP_NAME } from '@/flavour'
 import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import AnswerTile from '@/components/AnswerTile.vue'

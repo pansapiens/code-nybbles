@@ -11,8 +11,8 @@ https://creativecommons.org/licenses/by-sa/4.0/legalcode
 Rust code examples inside this content (code blocks and `rust:` snippets) are
 licensed under either of
 
-  * Apache License, Version 2.0 (../LICENSE-APACHE)
-  * MIT License (../LICENSE-MIT)
+  * Apache License, Version 2.0 (../../LICENSE-APACHE)
+  * MIT License (../../LICENSE-MIT)
 
 at your option, so you can reuse them freely in your own programs.
 

@@ -1,0 +1,9 @@
+id: shell-basics
+title: Shell Basics
+description: Run commands, send their output to files and to each other, and keep work running in the background.
+colour: teal
+units:
+  - unit-01-first-commands
+  - unit-02-redirection
+  - unit-03-pipes
+  - unit-04-jobs

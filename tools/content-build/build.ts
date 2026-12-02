@@ -1,7 +1,7 @@
 /**
  * content-build: topics/<id>/*.yaml -> zod validation -> cross-checks -> language adapter -> JSON bundles
  * (plans/03 §4, plans/04 §3.1). Usage: node build.ts [--topic ID]... [--content DIR] [--out DIR] [--no-verify] [--strict]
- * With `--topic` (default: rust), each topic is built from topics/<id>/ into <out>/<id>/, and <out>/topics.json
+ * With `--topic` (default: the flavour's topics), each topic is built from topics/<id>/ into <out>/<id>/, and <out>/topics.json
  * lists them. With `--content`, that one directory is built straight into <out> (tests, fixtures).
  */
 import { createHash } from 'node:crypto'
@@ -33,10 +33,11 @@ import {
 } from './schema.ts'
 import { shownErrorLine, type Case, type CaseResult, type LanguageAdapter } from './adapter.ts'
 import { verifyCases } from './verify.ts'
+import bash from '../languages/bash/adapter.ts'
 import rust from '../languages/rust/adapter.ts'
 
 /** Language adapters by id, as named in a topic's `language.adapter` (plans/04 §5.2). */
-export const ADAPTERS: Record<string, LanguageAdapter> = { rust }
+export const ADAPTERS: Record<string, LanguageAdapter> = { bash, rust }
 
 /** A topic's language: no adapter for non-code topics. */
 export interface Lang {
@@ -158,8 +159,9 @@ function snippetsFor(ex: CompiledExercise, gid: string, { adapter, options }: La
         stdin: code.stdin,
       },
       apply: (r) => {
-        if (code.verify === 'compile-fail' && ex.type === 'decode-error' && ex.showCompilerOutput)
-          ex.verified = { compilerOutput: r.outcome.compilerOutput }
+        // A runtime error (Bash's `command not found`) shows the program's stderr instead.
+        if (ex.type === 'decode-error' && ex.showCompilerOutput)
+          ex.verified = { compilerOutput: code.verify === 'run' ? (r.outcome.stderr ?? '') : r.outcome.compilerOutput }
         if (code.verify === 'run') ex.verified = { ...ex.verified, stdout: r.outcome.stdout }
       },
     })
@@ -468,10 +470,11 @@ function checkExercise(ex: Exercise, where: string, concepts: Set<string>, { ada
     case 'mcq':
     case 'decode-error':
       checkOptions(where, ex.options, ex.answer, issues)
-      if (ex.type === 'decode-error' && ex.code.verify !== 'compile-fail')
-        issues.error(where, 'decode-error code must be `verify: compile-fail`')
+      if (ex.type === 'decode-error' && ex.code.verify !== 'compile-fail' && !(ex.code.verify === 'run' && (ex.code.expectStderr || ex.code.expectExitCode)))
+        issues.error(where, 'decode-error code must be `verify: compile-fail`, or `verify: run` with `expectStderr` or `expectExitCode`')
       // The compiler output quotes line numbers of the verified source; they must match the shown code.
-      if (ex.type === 'decode-error' && (ex.code.hidden?.before || (adapter && adapter.prepare(ex.code.source, { wrap: ex.code.wrap }) !== ex.code.source)))
+      // A runtime error may have no line number at all (`cat: x: No such file`): checked against the real stderr instead.
+      if (ex.type === 'decode-error' && ex.code.verify === 'compile-fail' && (ex.code.hidden?.before || (adapter && adapter.prepare(ex.code.source, { wrap: ex.code.wrap }) !== ex.code.source)))
         issues.warn(where, 'decode-error code is wrapped or has hidden.before, so error line numbers won\'t match')
       break
     case 'predict-output':
@@ -541,6 +544,8 @@ function checkAgainstOutcome(ex: Exercise, r: CaseResult, where: string, adapter
     if (norm(expected) !== actual)
       issues.error(where, `answer ${JSON.stringify(expected)} differs from the real output ${JSON.stringify(actual)}`)
   }
+  if (ex.type === 'decode-error' && ex.code.verify === 'run' && ex.code.hidden?.before && adapter.errorLine?.(r.outcome.stderr ?? '') !== undefined)
+    issues.warn(where, "decode-error code has hidden.before and its error output names a line, so the line number won't match")
   if (ex.type !== 'spot-bug' || ex.code.verify !== 'compile-fail') return
   const compiled = adapter.errorLine?.(r.outcome.compilerOutput)
   if (compiled === undefined) return
@@ -713,8 +718,8 @@ export async function buildContent(opts: BuildOptions): Promise<BuildResult> {
         for (const c of level.reviewConcepts)
           if (!taught.has(c)) issues.warn(lwhere, `reviewConcepts: "${c}" isn't introduced by an earlier level`)
         for (const c of level.concepts) taught.add(c)
-        if (kind === 'level' && (level.lessons.length < 3 || level.lessons.length > 5))
-          issues.warn(lwhere, `${level.lessons.length} lessons (expected 3-5)`)
+        // No minimum: a short pilot topic (Bash) has 1-2 lessons a level; full courses use 3-5.
+        if (kind === 'level' && level.lessons.length > 5) issues.warn(lwhere, `${level.lessons.length} lessons (expected at most 5)`)
         const lessonIds = new Set<string>()
         for (const lesson of level.lessons) {
           if (lessonIds.has(lesson.id)) issues.error(lwhere, `duplicate lesson id "${lesson.id}"`)
@@ -819,11 +824,15 @@ function unitsWithErrors(errors: { where: string }[], unitDirs: Map<string, stri
 
 // ---- CLI ----
 
+/** Without `--topic`, build the topics of the flavour the app is built as (`FLAVOUR`, plans/04 §8.1). */
+const flavourTopics = (repo: string) =>
+  (parseYaml(readFileSync(join(repo, 'flavours', `${process.env.FLAVOUR ?? 'brain-nybbles'}.yaml`), 'utf8')) as { topics: string[] }).topics
+
 if (import.meta.main) {
   const repo = new URL('../../', import.meta.url).pathname
   const { values } = parseArgs({
     options: {
-      topic: { type: 'string', multiple: true, default: ['rust'] },
+      topic: { type: 'string', multiple: true },
       content: { type: 'string' },
       out: { type: 'string', default: join(repo, 'app/public/content') },
       'no-verify': { type: 'boolean', default: false },
@@ -835,7 +844,7 @@ if (import.meta.main) {
   const write = !values['no-verify']
   const jobs = values.content
     ? [{ dir: values.content, out: values.out, own: false }]
-    : values.topic.map((id) => ({ dir: join(repo, 'topics', id), out: join(values.out, id), own: true }))
+    : (values.topic ?? flavourTopics(repo)).map((id) => ({ dir: join(repo, 'topics', id), out: join(values.out, id), own: true }))
   const topics: TopicEntry[] = []
   let failed = false
   for (const job of jobs) {

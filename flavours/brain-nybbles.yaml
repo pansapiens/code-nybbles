@@ -1,0 +1,9 @@
+# A flavour is one build of the app (plans/04 §8.1). Pick it with FLAVOUR=<file name>; the default is this one.
+name: Brain Nybbles
+shortName: Nybbles
+description: Learn in bite-sized daily lessons.
+base: /code-nybbles/                       # GitHub Pages path follows the repo name; unchanged
+appId: io.github.pansapiens.codenybbles    # unchanged, so installed APKs update in place
+# Hosts the topics' code runners call (CSP connect-src).
+connectSrc: [https://play.rust-lang.org]
+topics: [rust, bash]

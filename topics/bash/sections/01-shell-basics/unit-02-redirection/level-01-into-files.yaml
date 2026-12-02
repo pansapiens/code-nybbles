@@ -1,0 +1,162 @@
+id: shell-basics.redirection.into-files
+title: Output into files
+icon: file
+concepts: [redir.stdout, redir.append]
+lessons:
+  - id: l1
+    exercises:
+      - type: concept
+        id: concept-redirect-out
+        title: Send output to a file
+        markdown: |
+          Normally a command prints its output on the screen. Add **`>`** and a file name,
+          and the output goes into that file instead. Nothing appears on the screen.
+
+          If the file doesn't exist yet, `>` creates it.
+        code:
+          bash: |
+            echo "Buy milk" > todo.txt
+            cat todo.txt
+          verify: run
+          expectStdout: "Buy milk\n"
+        concepts: [redir.stdout]
+
+      - type: true-false
+        id: tf-redirect-screen
+        prompt: "`echo hi > note.txt` prints `hi` on the screen."
+        answer: false
+        explanation: "`>` sends the output into `note.txt`, so nothing shows on the screen. Run `cat note.txt` to see it."
+        concepts: [redir.stdout]
+
+      - type: true-false
+        id: tf-redirect-creates
+        prompt: "`>` creates the file if it doesn't exist yet."
+        code:
+          bash: |
+            echo "hello" > new.txt
+            ls
+          verify: run
+          expectStdout: "new.txt\n"
+        answer: true
+        explanation: "The folder starts empty. After the `echo`, `ls` shows `new.txt`, made by `>`."
+        concepts: [redir.stdout]
+
+      - type: predict-output
+        id: predict-overwrite
+        code:
+          bash: |
+            echo "one" > list.txt
+            echo "two" > list.txt
+            cat list.txt
+          verify: run
+        options:
+          - { id: a, text: "two" }
+          - { id: b, text: "one\ntwo", why: "`>` empties the file before writing, so `one` is gone." }
+          - { id: c, text: "one", why: "The second `>` writes to the same file, replacing what was there." }
+        answer: a
+        explanation: "`>` overwrites. Each time, the file is emptied first, then the new output goes in."
+        concepts: [redir.stdout]
+
+      - type: concept
+        id: concept-append
+        title: Add to the end with >>
+        markdown: |
+          **`>`** replaces what's in the file. **`>>`** keeps it and adds the new
+          output at the end. Like `>`, it creates the file if needed.
+        code:
+          bash: |
+            echo "Mon: ran 3 km" >> log.txt
+            echo "Tue: rest" >> log.txt
+            cat log.txt
+          verify: run
+          expectStdout: "Mon: ran 3 km\nTue: rest\n"
+        concepts: [redir.append]
+
+      - type: predict-output
+        id: predict-append
+        code:
+          bash: |
+            echo "one" > list.txt
+            echo "two" >> list.txt
+            echo "three" >> list.txt
+            cat list.txt
+          verify: run
+        options:
+          - { id: a, text: "one\ntwo\nthree" }
+          - { id: b, text: "three", why: "`>>` adds to the end. It doesn't replace the file." }
+          - { id: c, text: "two\nthree", why: "Only the first line uses `>`, and the file was new, so `one` stays." }
+        answer: a
+        explanation: "The first `>` starts the file with `one`. Each `>>` adds a line at the end."
+        concepts: [redir.stdout, redir.append]
+
+      - type: mcq
+        id: mcq-keep-log
+        prompt: "You want to add a line to `diary.txt` without losing what's already there. Which do you use?"
+        options:
+          - { id: a, text: "`echo \"Rainy day\" >> diary.txt`" }
+          - { id: b, text: "`echo \"Rainy day\" > diary.txt`", why: "`>` empties `diary.txt` first, so the old lines are lost." }
+          - { id: c, text: "`echo \"Rainy day\" < diary.txt`", why: "`<` reads from a file. It doesn't write to it." }
+        answer: a
+        explanation: "`>>` appends: the old lines stay and the new one goes at the end."
+        concepts: [redir.append]
+
+      - type: fill-tokens
+        id: fill-append-shopping
+        prompt: Fill the blank to add `eggs` to the shopping list
+        code:
+          bash: |
+            echo "eggs" ___1___ shopping.txt
+            cat shopping.txt
+          hidden:
+            before: "echo milk > shopping.txt\n"
+          verify: run
+          expectStdout: "milk\neggs\n"
+        blanks:
+          "1": { answer: [">>"] }
+        bank: [">>", ">", "<", "2>"]
+        explanation: "The list already holds `milk`. `>>` adds `eggs` after it; `>` would replace it."
+        concepts: [redir.append]
+
+      - type: predict-output
+        id: predict-ls-into-file
+        prompt: The folder holds `a.txt` and `b.txt`. What does this print?
+        code:
+          bash: |
+            ls > files.txt
+            cat files.txt
+          hidden:
+            before: "touch a.txt b.txt\n"
+          verify: run
+        options:
+          - { id: a, text: "a.txt\nb.txt\nfiles.txt" }
+          - { id: b, text: "a.txt\nb.txt", why: "The shell creates `files.txt` before `ls` runs, so `ls` sees it too." }
+          - { id: c, text: "files.txt", why: "`ls` lists every file in the folder, not only the new one." }
+        answer: a
+        explanation: "The shell sets up the redirect first, which creates an empty `files.txt`. Then `ls` runs and lists it with the others."
+        difficulty: 3
+        concepts: [redir.stdout]
+
+      - type: parsons
+        id: parsons-poem
+        prompt: Arrange the lines to write a two-line poem into `poem.txt`, then show it
+        lines:
+          - { id: l1, text: "echo \"Roses are red\" > poem.txt" }
+          - { id: l2, text: "echo \"Shells are fun\" >> poem.txt" }
+          - { id: l3, text: "cat poem.txt" }
+        distractors:
+          - { id: d1, text: "echo \"Shells are fun\" > poem.txt" }
+        answer: [l1, l2, l3]
+        verify:
+          mode: run
+          expectStdout: "Roses are red\nShells are fun\n"
+        explanation: "Start the file with `>`, add to it with `>>`, then `cat` it. The `>` distractor would wipe the first line."
+        concepts: [redir.stdout, redir.append]
+
+      - type: match-pairs
+        id: pairs-out
+        pairs:
+          - [">", "write to a file, replacing it"]
+          - [">>", "add to the end of a file"]
+          - ["cat", "print a file"]
+          - ["echo", "print its arguments"]
+        concepts: [redir.stdout, redir.append]

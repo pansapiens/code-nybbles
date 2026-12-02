@@ -1,0 +1,182 @@
+id: shell-basics.pipes.checkpoint
+title: "Checkpoint: Pipes and one-liners"
+icon: trophy
+concepts: []
+reviewConcepts: [pipe.basic, cmd.grep, cmd.wc, cmd.head-tail, cmd.sort, cmd.uniq, cmd.cut, cmd.tr, pipe.oneliner, chain.exit-status, chain.semicolon, chain.and, chain.or]
+lessons:
+  - id: l1
+    exercises:
+      - type: predict-output
+        id: predict-count-distinct
+        code:
+          bash: |
+            printf 'b\na\nb\n' |
+              sort |
+              uniq |
+              wc -l
+          verify: run
+        options:
+          - { id: a, text: "2" }
+          - { id: b, text: "3", why: "`sort | uniq` squashes the two `b` lines into one before `wc` counts." }
+          - { id: c, text: "a\nb", why: "`wc -l` turns the lines into a count." }
+        answer: a
+        explanation: "`sort | uniq | wc -l` counts how many different lines there are: `a` and `b`."
+        difficulty: 2
+        concepts: [cmd.sort, cmd.uniq, cmd.wc]
+
+      - type: predict-output
+        id: predict-cut-tr
+        code:
+          bash: |
+            echo 'a-b-c' |
+              cut -d '-' -f 2 |
+              tr 'b' 'B'
+          verify: run
+        options:
+          - { id: a, text: "B" }
+          - { id: b, text: "a-B-c", why: "`cut` already kept only the 2nd field, `b`, before `tr` saw it." }
+          - { id: c, text: "b", why: "`tr 'b' 'B'` turns the `b` into a capital." }
+        answer: a
+        explanation: "`cut` keeps `b`, then `tr` makes it `B`."
+        difficulty: 2
+        concepts: [cmd.cut, cmd.tr]
+
+      - type: predict-output
+        id: predict-top-animal
+        prompt: "`animals.txt` has the lines `cat`, `dog`, `cat`, `owl` and `cat`. What does this print?"
+        code:
+          bash: |
+            sort animals.txt |
+              uniq -c |
+              sort -rn |
+              head -n 1 |
+              tr -s ' ' |
+              cut -d ' ' -f 3
+          hidden:
+            before: |
+              printf 'cat\ndog\ncat\nowl\ncat\n' > animals.txt
+          verify: run
+        options:
+          - { id: a, text: "cat" }
+          - { id: b, text: "3", why: "`tr -s ' '` squeezes the padding to one space, so the line is ` 3 cat`. Field 2 is `3`; field 3 is `cat`." }
+          - { id: c, text: "owl", why: "`sort -rn` puts the biggest count first, and `cat` has 3." }
+        answer: a
+        explanation: "`tr -s` squeezes repeated spaces into one, so the top line becomes ` 3 cat`. Split at spaces, field 1 is empty, field 2 is `3` and field 3 is `cat`."
+        difficulty: 4
+        concepts: [pipe.oneliner, cmd.uniq, cmd.tr, cmd.cut]
+
+      - type: predict-output
+        id: predict-and-count
+        prompt: "`pets.txt` has the lines `cat` and `owl`. What does this print?"
+        code:
+          bash: |
+            grep -c dog pets.txt && echo yes
+          hidden:
+            before: |
+              printf 'cat\nowl\n' > pets.txt
+          verify: run
+          expectExitCode: 1
+        options:
+          - { id: a, text: "0" }
+          - { id: b, text: "0\nyes", why: "No line matched, so `grep` failed and `&&` skipped `echo yes`." }
+          - { id: c, text: "Nothing", why: "`grep -c` prints its count even when it's `0`." }
+        answer: a
+        explanation: "`grep -c` prints `0` and fails because nothing matched, so `echo yes` never runs."
+        difficulty: 3
+        concepts: [cmd.grep, chain.and, chain.exit-status]
+
+      - type: decode-error
+        id: decode-typo
+        prompt: What went wrong?
+        code:
+          bash: |
+            echo hello | grpe h
+          verify: run
+          expectStderr: "grpe: command not found"
+          expectExitCode: 127
+        options:
+          - { id: a, text: "`grep` is spelled wrong" }
+          - { id: b, text: "`echo` can't be used before a pipe", why: "`echo` works fine on the left of a pipe. The error names `grpe`." }
+          - { id: c, text: "`hello` has no `h` in it", why: "That would make `grep` print nothing, not an error." }
+        answer: a
+        explanation: "Bash looked for a command called `grpe` and didn't find one. The error tells you the line and the name it couldn't find."
+        difficulty: 1
+        concepts: [pipe.basic, cmd.grep]
+
+      - type: spot-bug
+        id: spot-uniq-unsorted
+        prompt: "This should print the most common colour, `red`, with its count, but prints `2 blue`. Tap the line with the mistake."
+        code:
+          bash: |
+            uniq -c colours.txt |
+              sort -rn |
+              head -n 1
+          hidden:
+            before: |
+              printf 'blue\nblue\nred\ngreen\nred\ngreen\nred\n' > colours.txt
+          verify: run
+          expectStdout: "      2 blue\n"
+        answer: 1
+        explanation: "The repeats in `colours.txt` aren't next to each other, so `uniq -c` miscounts them. Sort first: `sort colours.txt | uniq -c`."
+        difficulty: 3
+        concepts: [cmd.uniq, cmd.sort, pipe.oneliner]
+
+      - type: fill-tokens
+        id: fill-count-errors
+        prompt: "Fill the blanks to count the lines that mention `error`, in any case"
+        code:
+          bash: |
+            grep ___1___ error log.txt | ___2___ -l
+          hidden:
+            before: |
+              printf 'ERROR one\nok\nError two\nerror three\nfine\n' > log.txt
+          verify: run
+          expectStdout: "3\n"
+        blanks:
+          "1": { answer: ["-i"] }
+          "2": { answer: ["wc"] }
+        bank: ["-i", "wc", "-v", "head"]
+        explanation: "`-i` matches `ERROR`, `Error` and `error`, then `wc -l` counts the lines."
+        difficulty: 2
+        concepts: [cmd.grep, cmd.wc]
+
+      - type: parsons
+        id: parsons-cities
+        prompt: "Each line of `people.csv` is `name,city`. Arrange a pipeline that lists each city once, A to Z"
+        lines:
+          - { id: l1, text: "cut -d ',' -f 2 people.csv |" }
+          - { id: l2, text: "sort |" }
+          - { id: l3, text: "uniq" }
+        distractors:
+          - { id: d1, text: "cut -d ',' -f 1 people.csv |" }
+          - { id: d2, text: "uniq -c" }
+        answer: [l1, l2, l3]
+        verify:
+          harness: |
+            printf 'ana,perth\nbo,oslo\ncy,perth\n' > people.csv
+            {{solution}}
+          mode: run
+          expectStdout: "oslo\nperth\n"
+        explanation: "Pick the city field, sort to group the repeats, then `uniq` keeps one of each."
+        difficulty: 2
+        concepts: [cmd.cut, cmd.sort, cmd.uniq]
+
+      - type: mcq
+        id: mcq-always-runs
+        prompt: "Which line prints `done` whether `make` works or not?"
+        options:
+          - { id: a, code: "make; echo done" }
+          - { id: b, code: "make && echo done", why: "`&&` prints `done` only if `make` succeeds." }
+          - { id: c, code: "make || echo done", why: "`||` prints `done` only if `make` fails." }
+        answer: a
+        explanation: "`;` runs the next command no matter what happened."
+        difficulty: 2
+        concepts: [chain.semicolon, chain.and, chain.or]
+
+      - type: true-false
+        id: tf-and-or-both
+        prompt: "In `a && b || c`, `c` can run even when `a` succeeds."
+        answer: true
+        explanation: "If `a` succeeds but `b` fails, `||` sees a failure and runs `c`. So `a && b || c` is not quite \"if `a` then `b`, otherwise `c`\"."
+        difficulty: 4
+        concepts: [chain.and, chain.or, chain.exit-status]

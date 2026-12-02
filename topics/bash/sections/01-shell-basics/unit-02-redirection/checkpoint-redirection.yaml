@@ -1,0 +1,168 @@
+id: shell-basics.redirection.checkpoint
+title: "Checkpoint: Redirection"
+icon: trophy
+concepts: []
+reviewConcepts: [redir.stdout, redir.append, stream.stderr, redir.stderr, redir.devnull, redir.merge, redir.stdin, redir.here-string]
+lessons:
+  - id: l1
+    exercises:
+      - type: predict-output
+        id: predict-mixed-writes
+        code:
+          bash: |
+            echo "a" > f.txt
+            echo "b" >> f.txt
+            echo "c" > f.txt
+            echo "d" >> f.txt
+            cat f.txt
+          verify: run
+        options:
+          - { id: a, text: "c\nd" }
+          - { id: b, text: "a\nb\nc\nd", why: "Line 3 uses `>`, which empties the file before writing `c`." }
+          - { id: c, text: "d", why: "Line 4 uses `>>`, so `d` is added after `c`." }
+        answer: a
+        explanation: "The `>` on line 3 wipes `a` and `b`. Then `>>` adds `d` after `c`."
+        difficulty: 2
+        concepts: [redir.stdout, redir.append]
+
+      - type: spot-bug
+        id: spot-missing-target
+        prompt: Tap the line that stops this script running
+        code:
+          bash: |
+            echo "Start" > log.txt
+            echo "Step 1" >> log.txt
+            echo "Step 2" >>
+            cat log.txt
+          verify: compile-fail
+          expectErrorMessage: "syntax error near unexpected token `newline'"
+        answer: 3
+        explanation: "`>>` on line 3 has no file name after it. Bash reaches the end of the line still waiting for one."
+        difficulty: 2
+        concepts: [redir.append]
+
+      - type: fill-tokens
+        id: fill-both-to-log
+        prompt: Fill the blanks so the output and the errors both go into `log.txt`
+        code:
+          bash: |
+            cat a.txt nope.txt ___1___ log.txt ___2___
+          hidden:
+            before: "echo alpha > a.txt\n"
+            after: "echo '== log.txt =='\ncat log.txt\n"
+          verify: run
+          expectStdout: "== log.txt ==\nalpha\ncat: nope.txt: No such file or directory\n"
+        blanks:
+          "1": { answer: [">"] }
+          "2": { answer: ["2>&1"] }
+        bank: [">", "2>&1", "<", "2>1", "<<<"]
+        explanation: "`> log.txt` moves stdout to the file. Then `2>&1` sends stderr to the same place."
+        difficulty: 3
+        concepts: [redir.merge]
+
+      - type: predict-output
+        id: predict-order-screen
+        prompt: "`a.txt` holds `alpha`, and `nope.txt` doesn't exist. What does this print?"
+        code:
+          bash: |
+            cat a.txt nope.txt 2>&1 > out.txt
+            cat out.txt
+          hidden:
+            before: "echo alpha > a.txt\n"
+          verify: run
+        options:
+          - { id: a, text: "cat: nope.txt: No such file or directory\nalpha" }
+          - { id: b, text: "alpha\ncat: nope.txt: No such file or directory", why: "That's what `> out.txt 2>&1` would put in the file. Here the error goes to the screen first." }
+          - { id: c, text: "alpha", why: "`2>&1` came before `> out.txt`, so the error still reaches the screen." }
+        answer: a
+        explanation: "Line 1 prints the error, because stderr copied stdout's place before stdout moved. Line 2 prints `out.txt`, which holds only `alpha`."
+        difficulty: 4
+        concepts: [redir.merge]
+
+      - type: decode-error
+        id: decode-checkpoint-input
+        prompt: What's the best fix?
+        code:
+          bash: |
+            echo "Copying notes"
+            cat < notes.txt > copy.txt
+          verify: run
+          expectStderr: "notes.txt: No such file or directory"
+          expectExitCode: 1
+        options:
+          - { id: a, text: "Make sure `notes.txt` exists, or fix its name" }
+          - { id: b, text: "Change `<` to `>`", why: "Then `cat` reads nothing and copies nothing. The real problem is the missing file." }
+          - { id: c, text: "Add `2>&1` at the end", why: "That only moves the error message. The file is still missing." }
+        answer: a
+        explanation: "The shell couldn't open `notes.txt` for `<`, so it never ran `cat`. The fix is to point `<` at a file that exists."
+        difficulty: 3
+        concepts: [redir.stdin]
+
+      - type: mcq
+        id: mcq-amp-same
+        prompt: "Which line does the same as `cmd &> all.txt`?"
+        options:
+          - { id: a, text: "`cmd > all.txt 2>&1`" }
+          - { id: b, text: "`cmd 2>&1 > all.txt`", why: "In this order, errors go to the screen and only stdout goes to the file." }
+          - { id: c, text: "`cmd 2> all.txt`", why: "That only sends stderr. Normal output stays on the screen." }
+        answer: a
+        explanation: "`&>` is Bash's shortcut for sending both streams to one file."
+        difficulty: 2
+        concepts: [redir.merge]
+
+      - type: compiles
+        id: compiles-double-arrow
+        prompt: Does this script pass Bash's syntax check?
+        code:
+          bash: |
+            echo "done" > > out.txt
+          verify: compile-fail
+          expectErrorMessage: "syntax error near unexpected token `>'"
+        answer: false
+        followUp:
+          prompt: How do you fix it?
+          options:
+            - { id: a, text: "Remove the space: `>>` adds to a file" }
+            - { id: b, text: "Add a third `>`", why: "There's no `>>>` for output. `>>` appends and `>` overwrites." }
+            - { id: c, text: "Quote `out.txt`", why: "The file name is fine. The problem is the second `>`, which has no file name of its own." }
+          answer: a
+        explanation: "With a space between them, Bash reads two separate `>`, and the first has no file name. `>>` must be written together."
+        difficulty: 3
+        concepts: [redir.append]
+
+      - type: predict-output
+        id: predict-quiet-then-show
+        prompt: "`a.txt` holds `alpha`. What does this print?"
+        code:
+          bash: |
+            cat a.txt nope.txt > /dev/null 2>&1
+            cat <<< "checked"
+          hidden:
+            before: "echo alpha > a.txt\n"
+          verify: run
+        options:
+          - { id: a, text: "checked" }
+          - { id: b, text: "alpha\nchecked", why: "Line 1 sends stdout to `/dev/null`, so `alpha` is thrown away." }
+          - { id: c, text: "cat: nope.txt: No such file or directory\nchecked", why: "`2>&1` comes after `> /dev/null`, so errors are thrown away too." }
+        answer: a
+        explanation: "Line 1 throws away both streams. Line 2 feeds the text `checked` to `cat`, which prints it."
+        difficulty: 3
+        concepts: [redir.devnull, redir.merge, redir.here-string]
+
+      - type: true-false
+        id: tf-stderr-gt
+        prompt: "`cmd > out.txt` saves both the results and the error messages."
+        answer: false
+        explanation: "`>` redirects stdout only. Error messages go to stderr, so they need `2>`, `2>&1` or `&>`."
+        difficulty: 1
+        concepts: [stream.stderr, redir.stdout]
+
+      - type: match-pairs
+        id: pairs-checkpoint
+        pairs:
+          - [">>", "append stdout to a file"]
+          - ["2> /dev/null", "hide error messages"]
+          - ["&>", "both streams into a file"]
+          - ["<", "a file into stdin"]
+          - ["<<<", "some text into stdin"]
+        concepts: [redir.append, redir.devnull, redir.merge, redir.stdin, redir.here-string]

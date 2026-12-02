@@ -1,0 +1,341 @@
+id: shell-basics.pipes.chaining
+title: Chaining commands
+icon: link
+concepts: [chain.exit-status, chain.semicolon, chain.and, chain.or]
+reviewConcepts: [pipe.basic, cmd.grep, cmd.sort, cmd.wc]
+lessons:
+  - id: l1
+    exercises:
+      - type: concept
+        id: concept-exit-status
+        title: Exit status
+        markdown: |
+          Every command ends with a number called its **exit status**.
+          `0` means success; anything else means failure. `$?` holds the exit
+          status of the last command. `true` always succeeds and `false` always
+          fails.
+        code:
+          bash: |
+            true
+            echo $?
+            false
+            echo $?
+          verify: run
+          expectStdout: "0\n1\n"
+        concepts: [chain.exit-status]
+
+      - type: predict-output
+        id: predict-grep-status-match
+        code:
+          bash: |
+            echo hi | grep h
+            echo $?
+          verify: run
+        options:
+          - { id: a, text: "hi\n0" }
+          - { id: b, text: "hi\n1", why: "`grep` found a match, which counts as success: `0`." }
+          - { id: c, text: "0", why: "`grep` still prints the matching line before `echo $?` runs." }
+        answer: a
+        explanation: "`grep` prints `hi` and succeeds, so `$?` is `0`."
+        concepts: [chain.exit-status, cmd.grep]
+
+      - type: predict-output
+        id: predict-grep-status-nomatch
+        code:
+          bash: |
+            echo hi | grep x
+            echo $?
+          verify: run
+        options:
+          - { id: a, text: "1" }
+          - { id: b, text: "0", why: "`grep` found nothing, so it reports failure." }
+          - { id: c, text: "hi\n1", why: "`hi` has no `x`, so `grep` prints nothing." }
+        answer: a
+        explanation: "When no line matches, `grep` prints nothing and exits with `1`."
+        concepts: [chain.exit-status, cmd.grep]
+
+      - type: true-false
+        id: tf-one-success
+        prompt: An exit status of `1` means the command worked.
+        answer: false
+        explanation: "Only `0` means success. Any other number, like `1`, means something failed."
+        concepts: [chain.exit-status]
+
+      - type: concept
+        id: concept-semicolon
+        title: One after another
+        markdown: |
+          `;` separates two commands on one line. Bash runs the first, then the
+          second, whether the first worked or not. It's the same as putting
+          them on separate lines.
+        code:
+          bash: |
+            echo one; echo two
+          verify: run
+          expectStdout: "one\ntwo\n"
+        concepts: [chain.semicolon]
+
+      - type: predict-output
+        id: predict-semicolon-false
+        code:
+          bash: |
+            echo one; false; echo two
+          verify: run
+        options:
+          - { id: a, text: "one\ntwo" }
+          - { id: b, text: "one", why: "`;` doesn't care that `false` failed; the next command still runs." }
+          - { id: c, text: "one\nfalse\ntwo", why: "`false` is a command, not text. It prints nothing." }
+        answer: a
+        explanation: "With `;`, every command runs in turn. `false` fails quietly and `echo two` runs anyway."
+        concepts: [chain.semicolon, chain.exit-status]
+
+      - type: mcq
+        id: mcq-grep-fails
+        prompt: "When does `grep` end with exit status `1`?"
+        options:
+          - { id: a, text: "When no line matches" }
+          - { id: b, text: "When exactly one line matches", why: "Any number of matches, even one, is success: `0`." }
+          - { id: c, text: "Never: `grep` always succeeds", why: "`grep` uses its exit status to say whether it found anything." }
+        answer: a
+        explanation: "This makes `grep` handy for tests: success means \"found\", failure means \"not found\"."
+        concepts: [chain.exit-status, cmd.grep]
+
+      - type: match-pairs
+        id: pairs-status
+        pairs:
+          - ["0", "success"]
+          - ["1", "failure"]
+          - ["$?", "status of the last command"]
+          - [";", "run the next command anyway"]
+        concepts: [chain.exit-status, chain.semicolon]
+
+  - id: l2
+    exercises:
+      - type: concept
+        id: concept-and
+        title: "&&: only if it worked"
+        markdown: |
+          `a && b` runs `b` only if `a` succeeded. Use it when the second step
+          makes no sense unless the first one worked.
+        code:
+          bash: |
+            mkdir logs && echo "made logs"
+          verify: run
+          expectStdout: "made logs\n"
+        concepts: [chain.and]
+
+      - type: concept
+        id: concept-or
+        title: "||: only if it failed"
+        markdown: |
+          `a || b` runs `b` only if `a` failed. It's a backup plan, like
+          printing a friendly message.
+        code:
+          bash: |
+            cd nope 2>/dev/null || echo "no nope"
+          verify: run
+          expectStdout: "no nope\n"
+        concepts: [chain.or]
+
+      - type: predict-output
+        id: predict-and-false
+        code:
+          bash: |
+            false && echo A; echo B
+          verify: run
+        options:
+          - { id: a, text: "B" }
+          - { id: b, text: "A\nB", why: "`false` fails, so `&&` skips `echo A`." }
+          - { id: c, text: "Nothing", why: "`;` starts a new command, which runs whatever happened before." }
+        answer: a
+        explanation: "`&&` skips `echo A` because `false` failed. The `;` then runs `echo B` regardless."
+        concepts: [chain.and, chain.semicolon]
+
+      - type: predict-output
+        id: predict-or-grep
+        code:
+          bash: |
+            echo hi | grep x || echo none
+          verify: run
+        options:
+          - { id: a, text: "none" }
+          - { id: b, text: "hi\nnone", why: "`grep x` prints nothing, because `hi` has no `x`." }
+          - { id: c, text: "Nothing", why: "`grep` failed, so `||` runs `echo none`." }
+        answer: a
+        explanation: "No match means `grep` fails, and `||` runs the backup."
+        concepts: [chain.or, cmd.grep, pipe.basic]
+
+      - type: predict-output
+        id: predict-or-true
+        code:
+          bash: |
+            true || echo X; echo Y
+          verify: run
+        options:
+          - { id: a, text: "Y" }
+          - { id: b, text: "X\nY", why: "`true` succeeds, so `||` skips `echo X`." }
+          - { id: c, text: "X", why: "`;` always runs `echo Y`." }
+        answer: a
+        explanation: "`||` only runs its right side after a failure."
+        concepts: [chain.or, chain.semicolon]
+
+      - type: fill-tokens
+        id: fill-and-cd
+        prompt: "Fill the blank so the script only goes into `logs` if `mkdir` worked"
+        code:
+          bash: |
+            mkdir logs ___1___ cd logs
+            pwd
+          verify: run
+          expectStdout: "/home/learner/logs\n"
+        blanks:
+          "1": { answer: ["&&"] }
+        bank: ["&&", "||", "|"]
+        explanation: "`&&` runs `cd logs` only after `mkdir` succeeds. With `||`, `cd` would run only if `mkdir` failed."
+        concepts: [chain.and]
+
+      - type: compiles
+        id: compiles-trailing-and
+        prompt: Is this valid Bash?
+        code:
+          bash: |
+            mkdir out &&
+          verify: compile-fail
+          expectErrorMessage: "unexpected end of file"
+        answer: false
+        followUp:
+          prompt: What's wrong?
+          options:
+            - { id: a, text: "There's no command after `&&`" }
+            - { id: b, text: "`mkdir` needs `-p`", why: "`-p` is optional. The problem is the `&&` with nothing after it." }
+            - { id: c, text: "`&&` must have spaces on both sides", why: "Spaces help reading, but the real problem is the missing command." }
+          answer: a
+        explanation: "`&&` joins two commands, so Bash keeps reading for the second one and reaches the end of the file."
+        concepts: [chain.and]
+
+      - type: decode-error
+        id: decode-cd-and
+        prompt: "Why didn't this print `inside`?"
+        code:
+          bash: |
+            cd games && echo inside
+          verify: run
+          expectStderr: "No such file or directory"
+          expectExitCode: 1
+        options:
+          - { id: a, text: "There's no `games` folder, so `cd` failed and `&&` skipped the `echo`" }
+          - { id: b, text: "`echo` can't come after `cd`", why: "It can. It's skipped because `cd` failed." }
+          - { id: c, text: "`&&` only works inside a pipe", why: "`&&` works between any two commands." }
+        answer: a
+        explanation: "The error comes from `cd` on line 1. Since `cd` failed, `&&` didn't run `echo inside`."
+        concepts: [chain.and, chain.exit-status]
+
+  - id: l3
+    exercises:
+      - type: concept
+        id: concept-pipe-vs-chain
+        title: Pipes and chains
+        markdown: |
+          | Joiner | What the next command gets |
+          |---|---|
+          | `\|` | the output of the first |
+          | `;` | nothing; it always runs |
+          | `&&` | nothing; it runs on success |
+          | `\|\|` | nothing; it runs on failure |
+
+          Only `|` passes data along. The others just decide whether the next
+          command runs.
+        concepts: [pipe.basic, chain.semicolon, chain.and, chain.or]
+
+      - type: predict-output
+        id: predict-grep-c-zero
+        code:
+          bash: |
+            echo cat | grep -c dog || echo none
+          verify: run
+        options:
+          - { id: a, text: "0\nnone" }
+          - { id: b, text: "none", why: "`grep -c` always prints its count, even when it's `0`." }
+          - { id: c, text: "0", why: "No match still counts as failure, so `||` runs `echo none` too." }
+        answer: a
+        explanation: "`grep -c` prints `0`, and because nothing matched it also fails, so `||` runs."
+        difficulty: 4
+        concepts: [chain.or, chain.exit-status, cmd.grep]
+
+      - type: predict-output
+        id: predict-and-or-false
+        code:
+          bash: |
+            false && echo A || echo B
+          verify: run
+        options:
+          - { id: a, text: "B" }
+          - { id: b, text: "A", why: "`false` fails, so `echo A` is skipped." }
+          - { id: c, text: "A\nB", why: "`echo A` never runs, and `echo B` runs because the left side failed." }
+        answer: a
+        explanation: "`false` fails, `&&` skips `echo A`, and `||` runs `echo B`."
+        concepts: [chain.and, chain.or]
+
+      - type: predict-output
+        id: predict-and-or-true
+        code:
+          bash: |
+            true && echo A || echo B
+          verify: run
+        options:
+          - { id: a, text: "A" }
+          - { id: b, text: "B", why: "`true` succeeds, so `&&` runs `echo A`." }
+          - { id: c, text: "A\nB", why: "`echo A` succeeds, so `||` skips `echo B`." }
+        answer: a
+        explanation: "`a && b || c` reads like \"if `a` then `b`, otherwise `c`\"."
+        concepts: [chain.and, chain.or]
+
+      - type: spot-bug
+        id: spot-or-instead-of-and
+        prompt: "This should print `Copied!` only if the copy worked, but never does. Tap the line with the mistake."
+        code:
+          bash: |
+            mkdir backup
+            cp notes.txt backup || echo "Copied!"
+            echo "Done"
+          hidden:
+            before: |
+              echo 'hello' > notes.txt
+          verify: run
+          expectStdout: "Done\n"
+        answer: 2
+        explanation: "`||` runs `echo` only when `cp` fails. Line 2 needs `&&`."
+        concepts: [chain.or, chain.and]
+
+      - type: fill-tokens
+        id: fill-or-cd
+        prompt: Fill the blank to print a message when the folder is missing
+        code:
+          bash: |
+            cd nope 2>/dev/null ___1___ echo "missing"
+          verify: run
+          expectStdout: "missing\n"
+        blanks:
+          "1": { answer: ["||"] }
+        bank: ["||", "&&", ">"]
+        explanation: "`cd` fails because there is no `nope` folder, so `||` runs `echo`."
+        concepts: [chain.or]
+
+      - type: true-false
+        id: tf-pipe-waits
+        prompt: "In `a | b`, `b` runs only if `a` succeeded."
+        answer: false
+        explanation: "A pipe runs both commands at the same time, and `b` reads what `a` prints. Use `&&` to run `b` only after `a` succeeds."
+        concepts: [pipe.basic, chain.and]
+
+      - type: mcq
+        id: mcq-make-report
+        prompt: "Which line makes a `report` folder and prints `ready` only if that worked?"
+        options:
+          - { id: a, code: "mkdir report && echo ready" }
+          - { id: b, code: "mkdir report; echo ready", why: "`;` prints `ready` even if `mkdir` fails." }
+          - { id: c, code: "mkdir report || echo ready", why: "`||` prints `ready` only if `mkdir` fails." }
+          - { id: d, code: "mkdir report | echo ready", why: "A pipe runs both at once; `echo` doesn't wait to see if `mkdir` worked." }
+        answer: a
+        explanation: "`&&` is the \"only if it worked\" joiner."
+        concepts: [chain.and, chain.or, chain.semicolon]

@@ -1,0 +1,348 @@
+id: shell-basics.jobs.track-jobs
+title: Keep track of jobs
+icon: star
+concepts: [job.pid, job.list]
+reviewConcepts: [job.background, job.wait]
+lessons:
+  - id: l1
+    exercises:
+      - type: concept
+        id: concept-pid
+        title: "$! is the job's PID"
+        markdown: |
+          Every running program has a number, its **process ID** (PID). After a `&`, Bash keeps the job's PID in **`$!`**.
+
+          `wait $!` waits for that one job. To use it later, save it first: `pid=$!` (no spaces around `=`).
+        code:
+          bash: |
+            sleep 0.2 && echo nap over &
+            pid=$!
+            wait "$pid"
+            echo back to work
+          verify: run
+          expectStdout: "nap over\nback to work\n"
+        concepts: [job.pid]
+
+      - type: mcq
+        id: mcq-what-is-bang
+        prompt: "What does `$!` hold?"
+        options:
+          - { id: a, text: The PID of the most recent background job }
+          - { id: b, text: The exit status of the last command, why: "That's `$?`. `$!` is a process ID." }
+          - { id: c, text: How many jobs are running, why: "`jobs | wc -l` counts jobs. `$!` is one job's PID." }
+        answer: a
+        explanation: "Each `&` updates `$!` with the PID of the job it just started."
+        concepts: [job.pid]
+
+      - type: true-false
+        id: tf-wait-bang-all
+        prompt: "`wait $!` waits for every background job."
+        answer: false
+        explanation: "`wait $!` waits only for the most recent job. `wait` on its own waits for all of them."
+        concepts: [job.pid, job.wait]
+
+      - type: concept
+        id: concept-wait-status
+        title: Did the job work?
+        markdown: |
+          `wait $!` finishes with the job's exit status. So you can follow it with `&&` and `||`, just like any other command.
+        code:
+          bash: |
+            false &
+            wait $! && echo ok || echo failed
+          verify: run
+          expectStdout: "failed\n"
+        concepts: [job.pid]
+
+      - type: predict-output
+        id: predict-ls-missing
+        code:
+          bash: |
+            ls missing > /dev/null 2>&1 &
+            wait $! && echo found || echo not found
+          verify: run
+        options:
+          - { id: a, text: "not found" }
+          - { id: b, text: "found", why: "There's no `missing` directory, so `ls` fails, and `wait $!` passes that failure on." }
+          - { id: c, text: "found\nnot found", why: "Only one of `&&` and `||` runs here, because `wait $!` fails." }
+        answer: a
+        explanation: "`ls` fails in the background. `wait $!` returns its failure, so the `||` branch runs."
+        concepts: [job.pid]
+
+      - type: fill-tokens
+        id: fill-wait-bang
+        prompt: Fill the blank so the script waits for the job and prints `saved`, then `ok`
+        code:
+          bash: |
+            sleep 0.2 && echo saved &
+            wait ___1___ && echo ok
+          verify: run
+          expectStdout: "saved\nok\n"
+        blanks:
+          "1": { answer: ["$!"] }
+        bank: ["$!", "$?", "$$", "!"]
+        explanation: "`$!` is the background job's PID. `$?` is an exit status and `$$` is the shell's own PID, so `wait` can't use them for this job."
+        concepts: [job.pid]
+
+      - type: predict-output
+        id: predict-wait-latest
+        code:
+          bash: |
+            sleep 0.4 && echo slow &
+            sleep 0.1 && echo quick &
+            wait $!
+            echo next
+            wait
+          verify: run
+        options:
+          - { id: a, text: "quick\nnext\nslow" }
+          - { id: b, text: "quick\nslow\nnext", why: "`wait $!` waits only for the last job started, the quick one." }
+          - { id: c, text: "slow\nnext\nquick", why: "`$!` is set by the most recent `&`, which is the quick job." }
+        answer: a
+        explanation: "`$!` is the quick job's PID, so `next` prints as soon as `quick` does. The final `wait` waits for `slow`."
+        difficulty: 3
+        concepts: [job.pid, job.wait]
+
+      - type: match-pairs
+        id: pairs-pid
+        pairs:
+          - ["$!", "PID of the last background job"]
+          - ["wait $!", "wait for that one job"]
+          - ["wait", "wait for all jobs"]
+          - ["&", "start a background job"]
+        concepts: [job.pid, job.wait, job.background]
+
+  - id: l2
+    exercises:
+      - type: concept
+        id: concept-jobs
+        title: List your jobs
+        markdown: |
+          **`jobs`** lists the background jobs this shell started. Each has a **job number** in brackets.
+
+          You can name a job by its number with `%`: `%1` is job 1. So `wait %1` waits for job 1.
+        code:
+          bash: |
+            sleep 0.3 &
+            jobs
+            wait
+          verify: run
+          expectStdout: "[1]+  Running                 sleep 0.3 &\n"
+        concepts: [job.list]
+
+      - type: mcq
+        id: mcq-job-number
+        prompt: "`jobs` prints `[2]+  Running  sleep 5 &`. What is the `2`?"
+        options:
+          - { id: a, text: The job number }
+          - { id: b, text: The PID, why: "PIDs are usually much bigger numbers, and `jobs` doesn't show them unless you add `-l`." }
+          - { id: c, text: Seconds it has been running, why: "`jobs` doesn't show times. `[2]` means job 2." }
+        answer: a
+        explanation: "Job numbers count up from 1 in each shell. You can use it as `%2`."
+        concepts: [job.list]
+
+      - type: predict-output
+        id: predict-count-jobs
+        code:
+          bash: |
+            sleep 0.2 &
+            sleep 0.2 &
+            jobs | wc -l
+            wait
+          verify: run
+        options:
+          - { id: a, text: "2" }
+          - { id: b, text: "0", why: "Both sleeps are still running when `jobs` runs, so it lists two lines." }
+          - { id: c, text: "1", why: "Each `&` starts its own job, so there are two." }
+        answer: a
+        explanation: "`jobs` prints one line per job, and `wc -l` counts the lines."
+        concepts: [job.list]
+
+      - type: true-false
+        id: tf-number-vs-pid
+        prompt: "A job number like `%1` and the PID in `$!` are the same number."
+        answer: false
+        explanation: "Job numbers are small and only mean something in this shell. A PID is the system-wide ID of the process."
+        concepts: [job.list, job.pid]
+
+      - type: predict-output
+        id: predict-jobs-after-wait
+        code:
+          bash: |
+            sleep 0.1 &
+            wait
+            jobs | wc -l
+          verify: run
+        options:
+          - { id: a, text: "0" }
+          - { id: b, text: "1", why: "`wait` lets the job finish, and finished jobs drop off the list." }
+        answer: a
+        explanation: "`jobs` lists only jobs that haven't finished yet."
+        concepts: [job.list, job.wait]
+
+      - type: mcq
+        id: mcq-wait-job2
+        prompt: Which line waits for job 2 only?
+        options:
+          - { id: a, code: "wait %2" }
+          - { id: b, code: "wait 2", why: "Without `%`, `2` means PID 2, which isn't one of your jobs." }
+          - { id: c, code: "wait", why: "On its own, `wait` waits for every job." }
+          - { id: d, code: "jobs %2", why: "`jobs %2` shows job 2, but doesn't wait for it." }
+        answer: a
+        explanation: "The `%` tells Bash that `2` is a job number."
+        concepts: [job.list, job.wait]
+
+      - type: fill-tokens
+        id: fill-wait-percent
+        prompt: Fill the blank so `between` prints after `first` but before `second`
+        code:
+          bash: |
+            sleep 0.4 && echo second &
+            sleep 0.1 && echo first &
+            wait ___1___
+            echo between
+            wait
+          verify: run
+          expectStdout: "first\nbetween\nsecond\n"
+        blanks:
+          "1": { answer: ["%2", "$!"] }
+        bank: ["%2", "%1", "2", "$?"]
+        explanation: "The quick job was started second, so it's job 2. `wait %2` waits for it, and the last `wait` waits for job 1."
+        difficulty: 3
+        concepts: [job.list, job.wait]
+
+      - type: parsons
+        id: parsons-download
+        prompt: "Arrange the lines so the script prints `download done`, `now unzipping`, then `backup done`"
+        lines:
+          - { id: l1, text: "sleep 0.4 && echo backup done &" }
+          - { id: l2, text: "sleep 0.1 && echo download done &" }
+          - { id: l3, text: "wait $!" }
+          - { id: l4, text: "echo now unzipping" }
+          - { id: l5, text: "wait" }
+        distractors:
+          - { id: d1, text: "wait $?" }
+        answer: [l1, l2, l3, l4, l5]
+        verify:
+          mode: run
+          expectStdout: "download done\nnow unzipping\nbackup done\n"
+        explanation: "The download must be the last job started, so `wait $!` waits for it alone. The final `wait` waits for the backup."
+        difficulty: 4
+        concepts: [job.pid, job.wait]
+
+  - id: l3
+    exercises:
+      - type: predict-output
+        id: predict-saved-pid
+        code:
+          bash: |
+            false &
+            f=$!
+            true &
+            wait "$f" && echo yes || echo no
+            wait
+          verify: run
+        options:
+          - { id: a, text: "no" }
+          - { id: b, text: "yes", why: "`f` holds the PID of the `false` job, saved before `true &` changed `$!`." }
+          - { id: c, text: "yes\nno", why: "Only one of `&&` and `||` runs, because `wait` fails." }
+        answer: a
+        explanation: "`f=$!` saved the PID of `false`. Waiting for it returns failure, so `no` is printed."
+        difficulty: 3
+        concepts: [job.pid]
+
+      - type: mcq
+        id: mcq-save-pid
+        prompt: "Why save `$!` with `pid=$!` straight after the `&`?"
+        options:
+          - { id: a, text: "The next `&` replaces `$!` with the new job's PID" }
+          - { id: b, text: "`$!` is empty until you save it", why: "`$!` is set as soon as the job starts. Saving it keeps a copy." }
+          - { id: c, text: "`wait` only accepts names like `pid`", why: "`wait $!` works too. Saving matters when more jobs start in between." }
+        answer: a
+        explanation: "`$!` always holds the most recent job's PID. Save it if you'll start more jobs before you need it."
+        concepts: [job.pid]
+
+      - type: spot-bug
+        id: spot-pid-spaces
+        prompt: Tap the line that causes the error
+        code:
+          bash: |
+            sleep 0.2 &
+            pid = $!
+            wait "$pid"
+          verify: run
+          expectExitCode: 1
+          expectStderr: "pid: command not found"
+        answer: 2
+        explanation: "With spaces, Bash runs a command called `pid`. Saving a value needs `pid=$!`, with no spaces."
+        concepts: [job.pid]
+
+      - type: true-false
+        id: tf-jobs-this-shell
+        prompt: "`jobs` lists only jobs started by the current shell, not every program on the computer."
+        answer: true
+        explanation: "Each shell keeps its own job list. A job started in another terminal isn't in it."
+        concepts: [job.list]
+
+      - type: compiles
+        id: compiles-two-on-line
+        prompt: Is this valid Bash?
+        code:
+          bash: |
+            sleep 0.1 & sleep 0.2 &
+            wait
+            echo ok
+          verify: run
+          expectStdout: "ok\n"
+        answer: true
+        explanation: "Each `&` ends a command, so two background jobs can start on one line."
+        concepts: [job.background, job.list]
+
+      - type: decode-error
+        id: decode-no-such-job
+        prompt: What does this error mean?
+        code:
+          bash: |
+            sleep 0.1 &
+            wait %2
+            echo done
+          verify: run
+          expectStdout: "done\n"
+          expectStderr: "wait: %2: no such job"
+        options:
+          - { id: a, text: "There is no job 2. Only one job was started" }
+          - { id: b, text: "`%` is wrong. It should be `wait 2`", why: "`%2` is the right way to name job 2. The job just doesn't exist." }
+          - { id: c, text: "`wait` can only wait for job 1", why: "`wait` can wait for any job, by number or PID." }
+        answer: a
+        explanation: "Only `sleep 0.1 &` was started, and it's job 1. Bash reports the error and carries on."
+        difficulty: 3
+        concepts: [job.list]
+
+      - type: fill-tokens
+        id: fill-count-then-wait
+        prompt: Fill the blanks so the script prints the number of running jobs, then `done` once they finish
+        code:
+          bash: |
+            sleep 0.2 &
+            sleep 0.3 &
+            ___1___ | wc -l
+            ___2___
+            echo done
+          verify: run
+          expectStdout: "2\ndone\n"
+        blanks:
+          "1": { answer: ["jobs"] }
+          "2": { answer: ["wait"] }
+        bank: ["jobs", "wait", "echo", "pwd"]
+        explanation: "`jobs` lists both sleeps, so `wc -l` prints `2`. `wait` then holds `done` until they finish."
+        difficulty: 2
+        concepts: [job.list, job.wait]
+
+      - type: match-pairs
+        id: pairs-track
+        pairs:
+          - ["%1", "job number 1"]
+          - ["$!", "PID of the last background job"]
+          - ["jobs", "list this shell's jobs"]
+          - ["wait %2", "wait for job 2"]
+        concepts: [job.list, job.pid]

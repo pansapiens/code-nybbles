@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import { APP_NAME } from '@/flavour'
 import { useProgressStore } from '@/stores/progress'
 import LearnView from '@/views/LearnView.vue'
 
@@ -85,7 +86,7 @@ const TITLES: Record<string, string> = {
 }
 router.afterEach((to) => {
   const title = TITLES[String(to.name)]
-  document.title = title ? `${title} · Code Nybbles` : 'Code Nybbles'
+  document.title = title ? `${title} · ${APP_NAME}` : APP_NAME
 })
 
 // First launch only. Anyone who already has activity (e.g. from before onboarding existed, or an imported backup) is skipped.

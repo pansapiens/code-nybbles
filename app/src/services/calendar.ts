@@ -10,7 +10,7 @@ export function dailyReminderIcs(time: string, now = new Date()): string {
   return [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//Code Nybbles//Reminder//EN',
+    'PRODID:-//Brain Nybbles//Reminder//EN',
     'CALSCALE:GREGORIAN',
     'BEGIN:VEVENT',
     'UID:daily-reminder@code-nybbles',

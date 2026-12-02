@@ -1,0 +1,166 @@
+id: shell-basics.first-commands.checkpoint
+title: "Checkpoint: First commands"
+icon: trophy
+concepts: []
+reviewConcepts: [shell.args, shell.options, shell.errors, cmd.echo, cmd.pwd, cmd.ls, fs.paths, cmd.cd, fs.mkdir, fs.touch, cmd.cat, fs.cp, fs.mv, fs.rm, help.man]
+lessons:
+  - id: l1
+    exercises:
+      - type: predict-output
+        id: predict-club
+        code:
+          bash: |
+            mkdir -p club/members
+            cd club
+            touch members/ana.txt
+            cp members/ana.txt .
+            ls
+          verify: run
+        options:
+          - { id: a, text: "ana.txt\nmembers" }
+          - { id: b, text: "members", why: "`.` is the working directory, `club`, so the copy lands there." }
+          - { id: c, text: "ana.txt", why: "`members` is still in `club` too, and `ls` lists directories." }
+        answer: a
+        explanation: "After `cd club`, `.` means `club`. The copy of `ana.txt` sits next to `members`."
+        difficulty: 3
+        concepts: [fs.cp, fs.paths, cmd.ls]
+
+      - type: mcq
+        id: mcq-option-or-arg
+        prompt: "In `ls -a docs`, what is `-a`?"
+        options:
+          - { id: a, text: "An option: it changes what `ls` does" }
+          - { id: b, text: "The name of a file to list", why: "Names starting with `-` are read as options. `docs` is the thing to list." }
+          - { id: c, text: "The command", why: "The command is always the first word: `ls`." }
+        answer: a
+        explanation: "`ls` is the command, `-a` is an option and `docs` is an argument naming what to list."
+        difficulty: 1
+        concepts: [shell.options, shell.args]
+
+      - type: decode-error
+        id: decode-cd-file
+        prompt: What's the problem on line 2?
+        code:
+          bash: |
+            touch notes.txt
+            cd notes.txt
+          verify: run
+          expectStderr: "Not a directory"
+          expectExitCode: 1
+        options:
+          - { id: a, text: "`notes.txt` is a file, and `cd` only goes into directories" }
+          - { id: b, text: "`notes.txt` doesn't exist", why: "Line 1 made it. The error says it's not a directory." }
+          - { id: c, text: "`cd` needs `-r` for files", why: "No option lets `cd` go into a file. Use `cat` to read it." }
+        answer: a
+        explanation: "You can `cd` into directories only. To see what's in a file, use `cat`."
+        difficulty: 2
+        concepts: [cmd.cd, shell.errors]
+
+      - type: parsons
+        id: parsons-shop
+        prompt: "Arrange the lines so the script prints `apple.txt`"
+        lines:
+          - { id: l1, text: "mkdir -p shop/items" }
+          - { id: l2, text: "cd shop" }
+          - { id: l3, text: "touch items/apple.txt" }
+          - { id: l4, text: "ls items" }
+        distractors:
+          - { id: d1, text: "mkdir shop/items" }
+          - { id: d2, text: "cat items" }
+        answer: [l1, l2, l3, l4]
+        verify:
+          mode: run
+          expectStdout: "apple.txt\n"
+        explanation: "`-p` makes `shop` and `items` together. The paths on lines 3 and 4 are relative to `shop`, so `cd shop` comes first."
+        difficulty: 3
+        concepts: [fs.mkdir, cmd.cd, fs.touch, cmd.ls]
+
+      - type: fill-tokens
+        id: fill-go-home
+        prompt: "Fill the blank so this prints `/home/learner`"
+        code:
+          bash: |
+            cd a/b
+            cd ___1___
+            pwd
+          hidden:
+            before: |
+              mkdir -p a/b
+          verify: run
+          expectStdout: "/home/learner\n"
+        blanks:
+          "1": { answer: ["~"] }
+        bank: ["~", "..", "/", "."]
+        explanation: "`~` is your home directory. `..` would only go up to `a`."
+        difficulty: 2
+        concepts: [fs.paths, cmd.cd]
+
+      - type: predict-output
+        id: predict-echo-tilde
+        code:
+          bash: |
+            echo ~/docs   "a  b"
+          verify: run
+        options:
+          - { id: a, text: "/home/learner/docs a  b" }
+          - { id: b, text: "~/docs a  b", why: "Bash turns `~` into your home directory before `echo` runs." }
+          - { id: c, text: "/home/learner/docs   a  b", why: "The unquoted spaces only separate arguments. `echo` puts one space back." }
+        answer: a
+        explanation: "`~` becomes `/home/learner`, the unquoted spaces shrink to one, and the quoted spaces stay."
+        difficulty: 4
+        concepts: [cmd.echo, fs.paths, shell.args]
+
+      - type: spot-bug
+        id: spot-rm-backup
+        prompt: Tap the line that gives an error
+        code:
+          bash: |
+            mkdir backup
+            touch list.txt
+            cp list.txt backup
+            rm backup
+            ls
+          verify: run
+          expectStdout: "backup\nlist.txt\n"
+          expectStderr: "backup"
+        answer: 4
+        explanation: "`backup` is a directory, so `rm` needs `-r`. Line 3 is fine: it copies `list.txt` into `backup`."
+        difficulty: 3
+        concepts: [fs.rm, fs.cp]
+
+      - type: true-false
+        id: tf-mv-no-copy
+        prompt: "After `mv a.txt b.txt`, there's no file called `a.txt` any more."
+        code:
+          bash: |
+            touch a.txt
+            mv a.txt b.txt
+            ls
+          verify: run
+          expectStdout: "b.txt\n"
+        answer: true
+        explanation: "`mv` renames, so only `b.txt` is left. `cp` is the one that keeps the original."
+        difficulty: 1
+        concepts: [fs.mv]
+
+      - type: match-pairs
+        id: pairs-checkpoint
+        pairs:
+          - ["pwd", "print where you are"]
+          - ["cd ..", "go up one level"]
+          - ["ls -a", "list hidden files too"]
+          - ["mkdir -p", "make nested directories"]
+          - ["rm -r", "delete a directory and its contents"]
+        concepts: [cmd.pwd, cmd.cd, cmd.ls, fs.mkdir, fs.rm]
+
+      - type: mcq
+        id: mcq-help-flag
+        prompt: "What does `ls --help` do?"
+        options:
+          - { id: a, text: "Prints a short summary of the options `ls` has" }
+          - { id: b, text: "Opens the full manual page", why: "That's `man ls`." }
+          - { id: c, text: "Lists a file called `--help`", why: "Words starting with `-` are read as options, and `--help` is a common one." }
+        answer: a
+        explanation: "`--help` prints a quick summary. `man` has the full manual."
+        difficulty: 1
+        concepts: [help.man]

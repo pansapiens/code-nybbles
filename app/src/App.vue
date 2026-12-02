@@ -24,7 +24,7 @@
       <DuoButton @click="updateServiceWorker()">Refresh</DuoButton>
     </div>
     <div v-else-if="offerInstall" class="toast row" role="status">
-      <span>Install Code Nybbles?</span>
+      <span>Install {{ APP_NAME }}?</span>
       <DuoButton @click="install()">Install</DuoButton>
       <DuoButton variant="ghost" @click="dismissInstall">Not now</DuoButton>
     </div>
@@ -37,6 +37,7 @@
 </template>
 
 <script setup lang="ts">
+import { APP_NAME } from '@/flavour'
 import { Capacitor } from '@capacitor/core'
 import { computed, ref, watch } from 'vue'
 import { RouterLink, RouterView, useRoute, useRouter } from 'vue-router'

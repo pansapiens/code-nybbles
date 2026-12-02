@@ -1,0 +1,15 @@
+# Topic config (plans/04 §4). Identity (id, title, mascot) and sections are in course.yaml.
+tagline: Learn the Bash shell in bite-sized daily lessons.
+colour: teal
+
+language:
+  adapter: bash # tools/languages/bash: snippets run in a scratch home, where `pwd` prints /home/learner
+  # No runner yet, so no Playground for Bash.
+
+strings:
+  intro: Learn the Bash shell in small, friendly steps. A few quick questions first, then your first commands.
+  experienceNew: I have never used a terminal
+  experienceRelated: I have typed a few commands
+  experienceSome: I use Bash already
+  bookRef: Read the Bash manual section
+# No courseComplete: the course is one short section so far.

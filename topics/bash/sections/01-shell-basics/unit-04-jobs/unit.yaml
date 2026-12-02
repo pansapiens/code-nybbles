@@ -1,0 +1,13 @@
+id: shell-basics.jobs
+title: Background jobs
+description: Run commands in the background, wait for them, and pause, resume or stop them.
+colour: teal
+guidebook: guidebook.md
+bookRef: https://www.gnu.org/software/bash/manual/html_node/Job-Control-Basics.html
+path:
+  - level: level-01-background
+  - level: level-02-track-jobs
+  - chest
+  - level: level-03-pause-stop
+  - practice
+  - checkpoint: checkpoint-jobs

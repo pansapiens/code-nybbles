@@ -1,0 +1,49 @@
+# Concept ID registry (plans/03 §2). Every `concepts:` entry in content must exist here.
+# Section 1, Unit 1.1: First commands
+- { id: shell.prompt, title: "The shell and its prompt" }
+- { id: shell.args, title: "Commands and arguments", prerequisites: [shell.prompt] }
+- { id: shell.options, title: "Options like -a change what a command does", prerequisites: [shell.args] }
+- { id: shell.errors, title: "Reading error messages", prerequisites: [shell.args] }
+- { id: cmd.echo, title: "echo prints its arguments", prerequisites: [shell.args] }
+- { id: cmd.pwd, title: "pwd: where am I?", prerequisites: [shell.prompt] }
+- { id: cmd.ls, title: "ls lists a directory", prerequisites: [cmd.pwd] }
+- { id: fs.paths, title: "Paths: absolute, relative, ., .. and ~", prerequisites: [cmd.pwd] }
+- { id: cmd.cd, title: "cd changes directory", prerequisites: [fs.paths] }
+- { id: fs.mkdir, title: "mkdir makes directories (-p for nested)", prerequisites: [fs.paths] }
+- { id: fs.touch, title: "touch makes an empty file" }
+- { id: cmd.cat, title: "cat prints files" }
+- { id: fs.cp, title: "cp copies (-r for directories)", prerequisites: [fs.paths] }
+- { id: fs.mv, title: "mv moves and renames", prerequisites: [fs.paths] }
+- { id: fs.rm, title: "rm deletes, with no undo (-r for directories)", prerequisites: [fs.paths] }
+- { id: help.man, title: "man pages and --help" }
+# Section 1, Unit 1.2: Redirection
+- { id: redir.stdout, title: "> sends output into a file (overwriting it)", prerequisites: [cmd.echo, cmd.cat] }
+- { id: redir.append, title: ">> adds output to the end of a file", prerequisites: [redir.stdout] }
+- { id: stream.stderr, title: "Two output streams: stdout (1) and stderr (2)", prerequisites: [redir.stdout] }
+- { id: redir.stderr, title: "2> sends errors into a file", prerequisites: [stream.stderr] }
+- { id: redir.devnull, title: "/dev/null throws output away", prerequisites: [redir.stderr] }
+- { id: redir.merge, title: "2>&1 and &>: both streams to one place, order matters", prerequisites: [redir.stderr] }
+- { id: redir.stdin, title: "< feeds a file to a command's input", prerequisites: [redir.stdout] }
+- { id: redir.here-string, title: "<<< feeds a piece of text to a command's input", prerequisites: [redir.stdin] }
+# Section 1, Unit 1.3: Pipes and one-liners
+- { id: pipe.basic, title: "The pipe: one command's output into the next" }
+- { id: cmd.grep, title: "grep: keep matching lines", prerequisites: [pipe.basic] }
+- { id: cmd.wc, title: "wc -l: count lines", prerequisites: [pipe.basic] }
+- { id: cmd.head-tail, title: "head and tail: first and last lines", prerequisites: [pipe.basic] }
+- { id: cmd.sort, title: "sort, sort -n and sort -r", prerequisites: [pipe.basic] }
+- { id: cmd.uniq, title: "uniq and uniq -c", prerequisites: [cmd.sort] }
+- { id: cmd.cut, title: "cut -d -f: pick fields", prerequisites: [pipe.basic] }
+- { id: cmd.tr, title: "tr: swap or delete characters", prerequisites: [pipe.basic] }
+- { id: pipe.oneliner, title: "Building a one-liner step by step", prerequisites: [cmd.sort, cmd.uniq] }
+- { id: chain.exit-status, title: "Exit status: 0 means success" }
+- { id: chain.semicolon, title: "; runs commands one after another" }
+- { id: chain.and, title: "&& runs the next command only on success", prerequisites: [chain.exit-status] }
+- { id: chain.or, title: "|| runs the next command only on failure", prerequisites: [chain.exit-status] }
+# Section 1, Unit 1.4: Background jobs
+- { id: job.background, title: "& runs a command in the background" }
+- { id: job.wait, title: "wait pauses until background jobs finish", prerequisites: [job.background] }
+- { id: job.pid, title: "$! holds the last background job's PID", prerequisites: [job.wait] }
+- { id: job.list, title: "jobs lists this shell's jobs; %1 names job 1", prerequisites: [job.background] }
+- { id: job.signals, title: "Ctrl-C interrupts, Ctrl-Z pauses, kill %1 stops a job", prerequisites: [job.list] }
+- { id: job.fg-bg, title: "fg and bg move jobs to the foreground or background", prerequisites: [job.signals] }
+- { id: job.nohup, title: "nohup keeps a job running after the terminal closes", prerequisites: [job.background] }

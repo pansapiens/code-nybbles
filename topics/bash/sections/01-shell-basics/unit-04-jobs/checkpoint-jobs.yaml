@@ -1,0 +1,146 @@
+id: shell-basics.jobs.checkpoint
+title: "Checkpoint: Background jobs"
+icon: trophy
+concepts: []
+reviewConcepts: [job.background, job.wait, job.pid, job.list, job.signals, job.fg-bg, job.nohup]
+lessons:
+  - id: l1
+    exercises:
+      - type: predict-output
+        id: predict-abcd
+        prompt: Build the output of this script
+        code:
+          bash: |
+            sleep 0.4 && echo C &
+            sleep 0.1 && echo A &
+            wait $!
+            echo B
+            wait
+            echo D
+          verify: run
+        tiles: ["A", "B", "C", "D", "wait"]
+        answer: "A\nB\nC\nD"
+        explanation: "`wait $!` waits only for the last job, `A`. Then `B` prints, and the final `wait` holds `D` until `C` is done."
+        difficulty: 4
+        concepts: [job.pid, job.wait]
+
+      - type: mcq
+        id: mcq-pause-key
+        prompt: "Which key pauses the foreground command so you can resume it later?"
+        options:
+          - { id: a, text: Ctrl-Z }
+          - { id: b, text: Ctrl-C, why: "Ctrl-C interrupts the command, which usually ends it." }
+          - { id: c, text: "`&`", why: "`&` is typed when you start a command, not while it runs." }
+        answer: a
+        explanation: "Ctrl-Z suspends the command. Resume it with `fg` or `bg`."
+        difficulty: 2
+        concepts: [job.signals, job.fg-bg]
+
+      - type: fill-tokens
+        id: fill-cancel
+        prompt: Fill the blank so the job is cancelled before it prints anything
+        code:
+          bash: |
+            sleep 0.3 && echo too late &
+            ___1___ %1
+            wait
+            echo cancelled
+          verify: run
+          expectStdout: "cancelled\n"
+        blanks:
+          "1": { answer: ["kill"] }
+        bank: ["kill", "wait", "jobs", "fg"]
+        explanation: "`kill %1` stops job 1 while it sleeps. `wait %1` would wait for it, and `jobs %1` would only list it."
+        difficulty: 2
+        concepts: [job.signals]
+
+      - type: true-false
+        id: tf-ctrl-c-bg
+        prompt: "Pressing Ctrl-C also stops your background jobs."
+        answer: false
+        explanation: "Ctrl-C goes to the foreground command only. Stop a background job with `kill %1`, or bring it forward with `fg` first."
+        difficulty: 3
+        concepts: [job.signals, job.fg-bg]
+
+      - type: compiles
+        id: compiles-leading-amp
+        prompt: Is this valid Bash?
+        code:
+          bash: |
+            & sleep 0.1
+            wait
+          verify: compile-fail
+          expectErrorMessage: "syntax error near unexpected token `&'"
+        answer: false
+        followUp:
+          prompt: What's wrong?
+          options:
+            - { id: a, text: "`&` goes after the command, not before it" }
+            - { id: b, text: "`sleep` can't run in the background", why: "Any command can. Write `sleep 0.1 &`." }
+            - { id: c, text: "`wait` needs a job number", why: "`wait` on its own is fine. The first line is the problem." }
+          answer: a
+        explanation: "A line can't start with `&`. Write `sleep 0.1 &` instead."
+        difficulty: 2
+        concepts: [job.background]
+
+      - type: parsons
+        id: parsons-check-status
+        prompt: "Arrange the lines so the script prints `ls failed`, then `all done`"
+        lines:
+          - { id: l1, text: "ls nowhere > /dev/null 2>&1 &" }
+          - { id: l2, text: "pid=$!" }
+          - { id: l3, text: "sleep 0.1 &" }
+          - { id: l4, text: "wait \"$pid\" || echo ls failed" }
+          - { id: l5, text: "wait" }
+          - { id: l6, text: "echo all done" }
+        answer: [l1, l2, l3, l4, l5, l6]
+        alternatives:
+          - [l3, l1, l2, l4, l5, l6]
+        verify:
+          mode: run
+          expectStdout: "ls failed\nall done\n"
+        explanation: "Save `$!` straight after the `ls` job. Waiting for it returns failure, so `||` prints `ls failed`."
+        difficulty: 4
+        concepts: [job.pid, job.wait]
+
+      - type: mcq
+        id: mcq-logout
+        prompt: "Which line keeps `./render.sh` running after you close the terminal, and gives you the prompt back?"
+        options:
+          - { id: a, code: "nohup ./render.sh > render.log 2>&1 &" }
+          - { id: b, code: "./render.sh &", why: "Closing the terminal sends a hangup, which can stop the job. `nohup` ignores it." }
+          - { id: c, code: "nohup ./render.sh > render.log 2>&1", why: "Without `&`, you're waiting for it in the foreground." }
+        answer: a
+        explanation: "`nohup` ignores the hangup and `&` runs it in the background."
+        difficulty: 3
+        concepts: [job.nohup, job.background]
+
+      - type: predict-output
+        id: predict-count-after-kill
+        code:
+          bash: |
+            sleep 5 &
+            sleep 0.3 &
+            kill %1
+            wait %1
+            jobs | wc -l
+            wait
+          verify: run
+        options:
+          - { id: a, text: "1" }
+          - { id: b, text: "2", why: "Job 1 was killed, and `wait %1` cleared it from the list." }
+          - { id: c, text: "0", why: "Job 2, `sleep 0.3`, is still running when `jobs` runs." }
+        answer: a
+        explanation: "`kill %1` stops the 5-second sleep. Only `sleep 0.3` is left when `jobs` runs."
+        difficulty: 4
+        concepts: [job.signals, job.list]
+
+      - type: match-pairs
+        id: pairs-checkpoint
+        pairs:
+          - ["&", "run in the background"]
+          - ["wait", "pause until jobs finish"]
+          - ["$!", "PID of the last background job"]
+          - ["bg", "resume a stopped job in the background"]
+          - ["nohup", "ignore the hangup when the terminal closes"]
+        concepts: [job.background, job.wait, job.pid, job.fg-bg, job.nohup]

@@ -1,0 +1,321 @@
+id: shell-basics.jobs.pause-stop
+title: Pause, resume and stop
+icon: star
+concepts: [job.signals, job.fg-bg, job.nohup]
+reviewConcepts: [job.background, job.wait, job.pid, job.list]
+lessons:
+  - id: l1
+    exercises:
+      - type: concept
+        id: concept-ctrl-c
+        title: Ctrl-C stops the foreground command
+        markdown: |
+          Stuck waiting for a command? Press **Ctrl-C**. It sends an *interrupt* signal to the foreground command, which usually stops it, and you get your prompt back.
+
+          ```text
+          $ sleep 100
+          ^C
+          $
+          ```
+
+          Background jobs don't get the Ctrl-C. Only the foreground command does.
+        concepts: [job.signals]
+
+      - type: mcq
+        id: mcq-stuck
+        prompt: "You typed `sleep 100` and the shell seems stuck. Which key stops the command?"
+        options:
+          - { id: a, text: Ctrl-C }
+          - { id: b, text: Ctrl-Z, why: "Ctrl-Z pauses the command. It isn't gone, only stopped for now." }
+          - { id: c, text: "Typing `wait`", why: "The shell isn't reading commands while `sleep` runs in the foreground." }
+        answer: a
+        explanation: "Ctrl-C interrupts the foreground command and gives you the prompt back."
+        concepts: [job.signals]
+
+      - type: concept
+        id: concept-ctrl-z
+        title: Ctrl-Z pauses it
+        markdown: |
+          **Ctrl-Z** *suspends* the foreground command. It stops running but isn't gone: it becomes a stopped job.
+
+          ```text
+          $ sleep 100
+          ^Z
+          [1]+  Stopped                 sleep 100
+          $ jobs
+          [1]+  Stopped                 sleep 100
+          ```
+        concepts: [job.signals]
+
+      - type: true-false
+        id: tf-ctrl-z-gone
+        prompt: "After you press Ctrl-Z, the command has finished and is gone."
+        answer: false
+        explanation: "Ctrl-Z only pauses it. `jobs` shows it as `Stopped`, and you can resume it later."
+        concepts: [job.signals]
+
+      - type: concept
+        id: concept-kill
+        title: kill stops a job
+        markdown: |
+          **`kill`** sends a signal to a job. By default it asks the job to stop.
+
+          Name the job by number (`kill %1`) or by PID (`kill $!`).
+        code:
+          bash: |
+            sleep 5 &
+            kill %1
+            wait
+            echo stopped early
+          verify: run
+          expectStdout: "stopped early\n"
+        concepts: [job.signals]
+
+      - type: predict-output
+        id: predict-kill
+        code:
+          bash: |
+            sleep 0.3 && echo finished &
+            kill %1
+            wait
+            echo end
+          verify: run
+        options:
+          - { id: a, text: "end" }
+          - { id: b, text: "finished\nend", why: "`kill %1` stops the job before its sleep is over, so it never gets to `echo finished`." }
+          - { id: c, text: "end\nfinished", why: "A killed job doesn't carry on later. It's gone." }
+        answer: a
+        explanation: "The job is stopped while it sleeps, so `finished` is never printed. `wait` returns at once."
+        concepts: [job.signals]
+
+      - type: mcq
+        id: mcq-percent
+        prompt: "What's the difference between `kill %1` and `kill 1`?"
+        options:
+          - { id: a, text: "`%1` is job 1 in this shell. `1` is the process with PID 1" }
+          - { id: b, text: "None, they do the same thing", why: "Without `%`, the number is a PID. PID 1 is a system process you're not allowed to stop." }
+          - { id: c, text: "`kill 1` stops the job for one second", why: "`kill` has no time limit. The number names a process." }
+        answer: a
+        explanation: "With `%` it's a job number. Without it, it's a PID."
+        concepts: [job.signals, job.list]
+
+      - type: match-pairs
+        id: pairs-signals
+        pairs:
+          - ["Ctrl-C", "interrupt the foreground command"]
+          - ["Ctrl-Z", "pause the foreground command"]
+          - ["kill %1", "stop job 1"]
+          - ["jobs", "list this shell's jobs"]
+        concepts: [job.signals, job.list]
+
+  - id: l2
+    exercises:
+      - type: concept
+        id: concept-fg-bg
+        title: fg and bg
+        markdown: |
+          **`bg`** lets a stopped job carry on in the background. **`fg`** brings a job to the foreground, so the shell waits for it and Ctrl-C reaches it.
+
+          ```text
+          $ sleep 100
+          ^Z
+          [1]+  Stopped                 sleep 100
+          $ bg
+          [1]+ sleep 100 &
+          $ fg %1
+          sleep 100
+          ```
+
+          With no number, they use the job marked `+`.
+        concepts: [job.fg-bg]
+
+      - type: mcq
+        id: mcq-resume-bg
+        prompt: "You pressed Ctrl-Z on a long download. How do you let it keep going while you type other commands?"
+        options:
+          - { id: a, code: "bg" }
+          - { id: b, code: "fg", why: "`fg` resumes it in the foreground, so you'd be waiting for it again." }
+          - { id: c, code: "kill %1", why: "That stops the download for good." }
+          - { id: d, code: "wait", why: "`wait` waits for running jobs. It doesn't resume a stopped one." }
+        answer: a
+        explanation: "`bg` resumes the stopped job in the background, as if you'd started it with `&`."
+        concepts: [job.fg-bg]
+
+      - type: true-false
+        id: tf-fg-plus
+        prompt: "`fg` with no job number picks the job marked `+` in `jobs`."
+        answer: true
+        explanation: "`+` marks the current job, usually the one you started or stopped most recently."
+        concepts: [job.fg-bg, job.list]
+
+      - type: parsons
+        id: parsons-move-to-bg
+        prompt: "You started `./backup.sh` without `&`. Arrange the steps to move it to the background"
+        lines:
+          - { id: l1, text: "$ ./backup.sh" }
+          - { id: l2, text: "(press Ctrl-Z)" }
+          - { id: l3, text: "$ bg" }
+        distractors:
+          - { id: d1, text: "(press Ctrl-C)" }
+          - { id: d2, text: "$ fg" }
+        answer: [l1, l2, l3]
+        explanation: "Ctrl-Z pauses the backup, then `bg` resumes it in the background. Ctrl-C would stop it for good."
+        concepts: [job.fg-bg, job.signals]
+
+      - type: mcq
+        id: mcq-after-bg
+        prompt: "You stopped a job with Ctrl-Z, then typed `bg`. What does `jobs` say about it now?"
+        options:
+          - { id: a, text: Running }
+          - { id: b, text: Stopped, why: "`bg` resumed it, so it's no longer stopped." }
+          - { id: c, text: Done, why: "It's still going. `Done` appears once it finishes." }
+        answer: a
+        explanation: "`bg` resumes the job in the background, so it's `Running` again."
+        concepts: [job.fg-bg, job.list]
+
+      - type: decode-error
+        id: decode-no-job-control
+        prompt: "You ran this as a script. What does the error mean?"
+        code:
+          bash: |
+            sleep 0.2 &
+            fg %1
+            wait
+            echo done
+          verify: run
+          expectStdout: "done\n"
+          expectStderr: "fg: no job control"
+        options:
+          - { id: a, text: "Scripts don't have job control, so `fg` and `bg` only work when you type them in a terminal" }
+          - { id: b, text: "There is no job 1", why: "Job 1 is the `sleep`. The problem is that a script can't move jobs around." }
+          - { id: c, text: "`fg` needs a PID, not `%1`", why: "`fg %1` is right in a terminal. Scripts don't have `fg` at all." }
+        answer: a
+        explanation: "Job control (`fg`, `bg`, Ctrl-Z) is for interactive shells. In a script, use `&` and `wait`."
+        difficulty: 3
+        concepts: [job.fg-bg]
+
+      - type: match-pairs
+        id: pairs-fg-bg
+        pairs:
+          - ["fg", "bring a job to the foreground"]
+          - ["bg", "resume a stopped job in the background"]
+          - ["Ctrl-Z", "pause the foreground command"]
+          - ["Ctrl-C", "interrupt the foreground command"]
+        concepts: [job.fg-bg, job.signals]
+
+      - type: mcq
+        id: mcq-back-to-editor
+        prompt: "You're editing a file in `nano`, press Ctrl-Z, then run `ls`. How do you get back to your file?"
+        options:
+          - { id: a, code: "fg" }
+          - { id: b, code: "nano", why: "That starts a second copy of `nano`. Your paused one is still waiting." }
+          - { id: c, code: "bg", why: "An editor needs the keyboard, so in the background it stops again straight away." }
+        answer: a
+        explanation: "`fg` brings the paused editor back to the foreground, right where you left it."
+        difficulty: 2
+        concepts: [job.fg-bg]
+
+  - id: l3
+    exercises:
+      - type: concept
+        id: concept-nohup
+        title: Keep it running with nohup
+        markdown: |
+          Closing the terminal sends a *hangup* signal, which stops its jobs. **`nohup`** makes a command ignore it.
+
+          Send the output to a file and add `&`:
+        code:
+          bash: |
+            nohup echo backup done > log.txt 2>&1 &
+            wait
+            grep backup log.txt
+          verify: run
+          expectStdout: "backup done\n"
+        concepts: [job.nohup]
+
+      - type: mcq
+        id: mcq-nohup-for
+        prompt: "What does `nohup` protect a command from?"
+        options:
+          - { id: a, text: Being stopped when the terminal closes }
+          - { id: b, text: Ctrl-Z, why: "Ctrl-Z works on the foreground command. `nohup` is about the hangup when you close the terminal." }
+          - { id: c, text: Failing, why: "A command that fails under `nohup` still fails. `nohup` only ignores the hangup." }
+        answer: a
+        explanation: "`nohup` means \"no hangup\": the command keeps going after you log out or close the window."
+        concepts: [job.nohup]
+
+      - type: true-false
+        id: tf-nohup-bg
+        prompt: "`nohup` puts a command in the background by itself."
+        answer: false
+        explanation: "You still need `&`. Without it, `nohup` runs the command in the foreground and you wait for it."
+        concepts: [job.nohup, job.background]
+
+      - type: fill-tokens
+        id: fill-nohup
+        prompt: Fill the blank so the report keeps running even if you close the terminal
+        code:
+          bash: |
+            ___1___ echo report ready > out.txt 2>&1 &
+            wait
+            grep "report ready" out.txt
+          verify: run
+          expectStdout: "report ready\n"
+        blanks:
+          "1": { answer: ["nohup"] }
+        bank: ["nohup", "bg", "fg", "wait"]
+        explanation: "`nohup` ignores the hangup. `bg` and `fg` move existing jobs, and `wait` waits for them; none of them start a command."
+        concepts: [job.nohup]
+
+      - type: predict-output
+        id: predict-nohup-order
+        code:
+          bash: |
+            nohup echo saved > log.txt 2>&1 &
+            echo started
+            wait
+            grep saved log.txt
+          verify: run
+        options:
+          - { id: a, text: "started\nsaved" }
+          - { id: b, text: "saved\nstarted", why: "The background `echo` writes into `log.txt`, not the screen. `grep` prints it at the end." }
+          - { id: c, text: "started", why: "`wait` makes sure `log.txt` is written before `grep` reads it." }
+        answer: a
+        explanation: "Only `echo started` and `grep` print to the screen. The job's output goes into `log.txt`."
+        concepts: [job.nohup, job.wait]
+
+      - type: mcq
+        id: mcq-ssh-backup
+        prompt: "You start a long backup on a server and want to log out. Which line keeps it running and saves its output?"
+        options:
+          - { id: a, code: "nohup ./backup.sh > backup.log 2>&1 &" }
+          - { id: b, code: "./backup.sh > backup.log 2>&1 &", why: "Without `nohup`, logging out can stop the job." }
+          - { id: c, code: "nohup ./backup.sh > backup.log 2>&1", why: "Without `&` it runs in the foreground, so you can't log out until it's done." }
+        answer: a
+        explanation: "`nohup` ignores the hangup, the redirects save the output, and `&` gives you the prompt back."
+        difficulty: 3
+        concepts: [job.nohup, job.background]
+
+      - type: spot-bug
+        id: spot-kill-wrong-job
+        prompt: Tap the line that causes the error
+        code:
+          bash: |
+            sleep 0.2 > /dev/null &
+            kill %2
+            wait
+          verify: run
+          expectStderr: "kill: %2: no such job"
+        answer: 2
+        explanation: "Only one job was started, so it's `%1`. There is no job 2 to kill."
+        concepts: [job.signals, job.list]
+
+      - type: match-pairs
+        id: pairs-all
+        pairs:
+          - ["nohup", "keep running after the terminal closes"]
+          - ["&", "run in the background"]
+          - ["kill %1", "stop job 1"]
+          - ["fg", "bring a job to the foreground"]
+          - ["Ctrl-Z", "pause the foreground command"]
+        concepts: [job.nohup, job.background, job.signals, job.fg-bg]

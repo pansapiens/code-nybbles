@@ -1,0 +1,425 @@
+id: shell-basics.first-commands.files
+title: Copy, move, delete, get help
+icon: wrench
+concepts: [fs.cp, fs.mv, fs.rm, help.man]
+reviewConcepts: [fs.paths, cmd.cd, fs.mkdir, fs.touch, cmd.cat, cmd.ls, shell.options]
+lessons:
+  - id: l1
+    exercises:
+      - type: concept
+        id: concept-cp
+        title: Copying
+        markdown: |
+          `cp` (copy) copies a file: `cp from to`. The original stays where
+          it was, so now there are two.
+        code:
+          bash: |
+            cp essay.txt backup.txt
+            ls
+          hidden:
+            before: |
+              printf 'My essay\n' > essay.txt
+          verify: run
+          expectStdout: "backup.txt\nessay.txt\n"
+        concepts: [fs.cp]
+
+      - type: predict-output
+        id: predict-cp-cat
+        prompt: "`plan.txt` holds `draft`. What does this print?"
+        code:
+          bash: |
+            cp plan.txt final.txt
+            cat final.txt
+          hidden:
+            before: |
+              printf 'draft\n' > plan.txt
+          verify: run
+        options:
+          - { id: a, text: "draft" }
+          - { id: b, text: "final.txt", why: "`cat` prints what's inside the file, not its name." }
+          - { id: c, text: "plan.txt", why: "`final.txt` holds a copy of the text inside `plan.txt`, not its name." }
+        answer: a
+        explanation: "The copy has the same contents as the original."
+        difficulty: 2
+        concepts: [fs.cp, cmd.cat]
+
+      - type: concept
+        id: concept-mv
+        title: Moving and renaming
+        markdown: |
+          `mv` (move) works like `cp`, but the original goes away. Moving to a
+          new name **renames** the file. Moving it to a directory puts it
+          inside, keeping its name.
+        code:
+          bash: |
+            mv old.txt new.txt
+            mv new.txt box
+            ls
+            ls box
+          hidden:
+            before: |
+              touch old.txt
+              mkdir box
+          verify: run
+          expectStdout: "box\nnew.txt\n"
+        concepts: [fs.mv]
+
+      - type: predict-output
+        id: predict-mv-rename
+        code:
+          bash: |
+            touch a.txt b.txt
+            mv a.txt c.txt
+            ls
+          verify: run
+        options:
+          - { id: a, text: "b.txt\nc.txt" }
+          - { id: b, text: "a.txt\nb.txt\nc.txt", why: "`mv` doesn't leave the original behind. That's what `cp` does." }
+          - { id: c, text: "a.txt\nb.txt", why: "`mv` renamed `a.txt` to `c.txt`." }
+        answer: a
+        explanation: "`a.txt` is now called `c.txt`. `b.txt` is untouched."
+        difficulty: 2
+        concepts: [fs.mv, fs.touch]
+
+      - type: mcq
+        id: mcq-rename
+        prompt: "How do you rename `draft.txt` to `final.txt`?"
+        options:
+          - { id: a, text: "`mv draft.txt final.txt`" }
+          - { id: b, text: "`cp draft.txt final.txt`", why: "That makes a copy. `draft.txt` is still there." }
+          - { id: c, text: "`mv final.txt draft.txt`", why: "That's backwards: the file you have comes first." }
+        answer: a
+        explanation: "`mv` takes the current name first, then the new name."
+        difficulty: 1
+        concepts: [fs.mv]
+
+      - type: true-false
+        id: tf-source-first
+        prompt: "`cp` and `mv` both take the file you have first, then where it should go."
+        answer: true
+        explanation: "Both read `from to`: `cp essay.txt backup.txt`, `mv old.txt new.txt`."
+        difficulty: 1
+        concepts: [fs.cp, fs.mv]
+
+      - type: fill-tokens
+        id: fill-mv-into
+        prompt: "Fill the blank so `photo.jpg` ends up inside `album`, and only there"
+        code:
+          bash: |
+            ___1___ photo.jpg album
+            ls album
+            ls
+          hidden:
+            before: |
+              touch photo.jpg
+              mkdir album
+          verify: run
+          expectStdout: "photo.jpg\nalbum\n"
+        blanks:
+          "1": { answer: ["mv"] }
+        bank: ["mv", "cp", "cd", "cat"]
+        explanation: "`mv` moves the file into `album`. `cp` would also leave a copy where it was."
+        difficulty: 2
+        concepts: [fs.mv]
+
+      - type: decode-error
+        id: decode-cp-missing
+        prompt: What does this error mean?
+        code:
+          bash: |
+            cp notes.txt copy.txt
+          verify: run
+          expectStderr: "No such file or directory"
+          expectExitCode: 1
+        options:
+          - { id: a, text: "`cp` can't find `notes.txt`, so there's nothing to copy" }
+          - { id: b, text: "`copy.txt` already exists", why: "`cp` overwrites an existing file without asking. The problem is the source." }
+          - { id: c, text: "`cp` needs the `-a` option", why: "Copying one file needs no options." }
+        answer: a
+        explanation: "The message names `notes.txt`, the source. There's no file with that name here."
+        difficulty: 2
+        concepts: [fs.cp, shell.errors]
+
+      - type: match-pairs
+        id: pairs-file-commands
+        pairs:
+          - ["cp a b", "copy a to b"]
+          - ["mv a b", "rename a to b"]
+          - ["cat a", "print what's in a"]
+          - ["touch a", "make an empty file a"]
+        concepts: [fs.cp, fs.mv, cmd.cat, fs.touch]
+
+  - id: l2
+    exercises:
+      - type: concept
+        id: concept-rm
+        title: Deleting
+        markdown: |
+          `rm` (remove) deletes files. There's **no** recycle bin and no undo,
+          so check the names before you press Enter.
+        code:
+          bash: |
+            rm junk.txt
+            ls
+          hidden:
+            before: |
+              touch keep.txt junk.txt
+          verify: run
+          expectStdout: "keep.txt\n"
+        concepts: [fs.rm]
+
+      - type: predict-output
+        id: predict-rm-two
+        code:
+          bash: |
+            touch one.txt two.txt three.txt
+            rm one.txt three.txt
+            ls
+          verify: run
+        tiles: ["two.txt", "one.txt", "three.txt", "rm"]
+        answer: "two.txt"
+        explanation: "`rm` deletes every file you name, so only `two.txt` is left."
+        difficulty: 1
+        concepts: [fs.rm]
+
+      - type: true-false
+        id: tf-no-bin
+        prompt: "Files deleted with `rm` go to a recycle bin, so you can get them back."
+        answer: false
+        explanation: "`rm` deletes straight away. There's no bin to restore from."
+        difficulty: 1
+        concepts: [fs.rm]
+
+      - type: concept
+        id: concept-recursive
+        title: Whole directories
+        markdown: |
+          `rm` and `cp` refuse to work on a directory unless you add `-r`
+          (**recursive**). Then they take the directory and everything in it.
+        code:
+          bash: |
+            cp -r site site-backup
+            rm -r old
+            ls
+          hidden:
+            before: |
+              mkdir -p old/stuff site
+              touch old/stuff/a.txt site/index.html
+          verify: run
+          expectStdout: "site\nsite-backup\n"
+        concepts: [fs.rm, fs.cp, shell.options]
+
+      - type: decode-error
+        id: decode-rm-dir
+        prompt: "What's the best fix for line 2?"
+        code:
+          bash: |
+            mkdir drafts
+            rm drafts
+          verify: run
+          expectStderr: "drafts"
+          expectExitCode: 1
+        options:
+          - { id: a, code: "rm -r drafts" }
+          - { id: b, code: "rm drafts/", why: "`drafts/` is still the same directory, so `rm` still refuses." }
+          - { id: c, code: "rm -a drafts", why: "`-a` isn't an `rm` option. Directories need `-r`." }
+        answer: a
+        explanation: "`rm` won't delete a directory without `-r`."
+        difficulty: 2
+        concepts: [fs.rm, shell.options]
+
+      - type: spot-bug
+        id: spot-cp-dir
+        prompt: Tap the line that gives an error
+        code:
+          bash: |
+            mkdir photos
+            touch photos/cat.jpg
+            cp photos photos-copy
+            ls
+          verify: run
+          expectStdout: "photos\n"
+          expectStderr: "photos"
+        answer: 3
+        explanation: "`photos` is a directory, so `cp` needs `-r` to copy it. Without it, nothing is copied."
+        difficulty: 2
+        concepts: [fs.cp, shell.options]
+
+      - type: predict-output
+        id: predict-copy-survives
+        code:
+          bash: |
+            cp -r game game2
+            rm -r game
+            ls game2
+          hidden:
+            before: |
+              mkdir -p game/levels
+              touch game/levels/one.txt
+          verify: run
+        options:
+          - { id: a, text: "levels" }
+          - { id: b, text: "levels\none.txt", why: "`ls game2` lists only what's directly in `game2`, not inside `levels`." }
+          - { id: c, text: "game2", why: "`ls game2` lists what's inside `game2`." }
+        answer: a
+        explanation: "`game2` is a separate copy, so deleting `game` doesn't touch it."
+        difficulty: 3
+        concepts: [fs.cp, fs.rm, cmd.ls]
+
+      - type: mcq
+        id: mcq-rm-r
+        prompt: "Which command deletes the directory `old` and everything in it?"
+        options:
+          - { id: a, text: "`rm -r old`" }
+          - { id: b, text: "`rm old`", why: "Without `-r`, `rm` refuses to delete a directory." }
+          - { id: c, text: "`cd -r old`", why: "`cd` only moves you around. It never deletes." }
+        answer: a
+        explanation: "`-r` tells `rm` to go into the directory and delete everything, then the directory itself."
+        difficulty: 1
+        concepts: [fs.rm]
+
+      - type: parsons
+        id: parsons-backup
+        prompt: "Arrange the lines to copy `site` to `backup`, delete `site`, then list what's left"
+        lines:
+          - { id: l1, text: "cp -r site backup" }
+          - { id: l2, text: "rm -r site" }
+          - { id: l3, text: "ls" }
+        distractors:
+          - { id: d1, text: "cp site backup" }
+          - { id: d2, text: "rm site" }
+        answer: [l1, l2, l3]
+        verify:
+          harness: |
+            mkdir site
+            touch site/index.html
+            {{solution}}
+          mode: run
+          expectStdout: "backup\n"
+        explanation: "Copy first, while `site` still exists. Both commands need `-r` because `site` is a directory."
+        difficulty: 2
+        concepts: [fs.cp, fs.rm]
+
+  - id: l3
+    exercises:
+      - type: concept
+        id: concept-man
+        title: Manual pages
+        markdown: |
+          Every command has a manual page. `man ls` opens the one for `ls`.
+          Scroll with the arrow keys or Space, search with `/` and a word,
+          and press `q` to quit.
+        code:
+          bash: |
+            man ls
+          verify: none
+          verifyReason: "`man` opens an interactive pager, and it may not be installed where snippets are checked."
+        concepts: [help.man]
+
+      - type: concept
+        id: concept-help
+        title: Quick help
+        markdown: |
+          Many commands print a short summary of their options with
+          `--help`, for example `ls --help`. `cd` is built into Bash itself,
+          so ask Bash instead: `help cd`.
+
+          ```text
+          $ ls --help
+          Usage: ls [OPTION]... [FILE]...
+          List information about the FILEs ...
+          ```
+        concepts: [help.man]
+
+      - type: mcq
+        id: mcq-quit-man
+        prompt: "You're reading `man cp`. How do you get back to the prompt?"
+        options:
+          - { id: a, text: "Press `q`" }
+          - { id: b, text: "Type `exit`", why: "In a terminal, `exit` closes the shell itself. In `man`, press `q`." }
+          - { id: c, text: "Type `cd`", why: "`man` isn't a directory. Press `q` to quit it." }
+        answer: a
+        explanation: "`q` quits the manual page and returns you to the prompt."
+        difficulty: 1
+        concepts: [help.man]
+
+      - type: mcq
+        id: mcq-check-option
+        prompt: "You forget what `-p` does for `mkdir`. How can you find out?"
+        options:
+          - { id: a, text: "`man mkdir`" }
+          - { id: b, text: "`mkdir help`", why: "That makes a directory called `help`!" }
+          - { id: c, text: "`echo mkdir -p`", why: "`echo` only prints its arguments: `mkdir -p`." }
+        answer: a
+        explanation: "`man mkdir` (or `mkdir --help`) lists every option with a short description."
+        difficulty: 1
+        concepts: [help.man]
+
+      - type: predict-output
+        id: predict-mkdir-help
+        prompt: "Someone typed this, hoping for help. What does `ls` print afterwards?"
+        code:
+          bash: |
+            mkdir help
+            ls
+          verify: run
+        options:
+          - { id: a, text: "help" }
+          - { id: b, text: "mkdir", why: "`mkdir` is the command. `help` is its argument: the name of the new directory." }
+          - { id: c, text: "Usage: mkdir [OPTION]... DIRECTORY...", why: "That's the start of `mkdir --help`. Without the `--`, `help` is just a name." }
+        answer: a
+        explanation: "`help` is an argument, so `mkdir` makes a directory with that name."
+        difficulty: 2
+        concepts: [help.man, fs.mkdir, shell.args]
+
+      - type: match-pairs
+        id: pairs-help
+        pairs:
+          - ["man ls", "the full manual for ls"]
+          - ["ls --help", "a short summary of options"]
+          - ["help cd", "help for a Bash built-in"]
+          - ["q", "leave a manual page"]
+        concepts: [help.man]
+
+      - type: true-false
+        id: tf-man-options
+        prompt: "A command's manual page lists its options, like `-a` for `ls`."
+        answer: true
+        explanation: "Options are a big part of every manual page. It's the place to look them up."
+        difficulty: 1
+        concepts: [help.man, shell.options]
+
+      - type: spot-bug
+        id: spot-renamed
+        prompt: Tap the line that gives an error
+        code:
+          bash: |
+            touch report.txt
+            mv report.txt final.txt
+            cat report.txt
+          verify: run
+          expectStderr: "No such file or directory"
+          expectExitCode: 1
+        answer: 3
+        explanation: "Line 2 renamed `report.txt`, so it no longer exists. `cat final.txt` would work."
+        difficulty: 2
+        concepts: [fs.mv, cmd.cat]
+
+      - type: fill-tokens
+        id: fill-copy-tree
+        prompt: "Fill the blanks so `ls notes` prints `new` and `old`"
+        code:
+          bash: |
+            mkdir ___1___ notes/old
+            touch notes/old/a.txt
+            ___2___ -r notes/old notes/new
+            ls notes
+          verify: run
+          expectStdout: "new\nold\n"
+        blanks:
+          "1": { answer: ["-p"] }
+          "2": { answer: ["cp"] }
+        bank: ["-p", "cp", "mv", "rm", "-a"]
+        explanation: "`mkdir -p` makes `notes` and `old` together. `cp -r` copies `old` to `new`; `mv` would leave no `old`."
+        difficulty: 3
+        concepts: [fs.mkdir, fs.cp]

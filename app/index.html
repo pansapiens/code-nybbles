@@ -5,13 +5,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' https://play.rust-lang.org"
+      content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self' %VITE_CONNECT_SRC%"
     />
     <meta name="theme-color" content="#7C4DFF" />
-    <meta name="description" content="Learn Rust in bite-sized daily lessons." />
+    <meta name="description" content="%VITE_APP_DESCRIPTION%" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
-    <title>Code Nybbles</title>
+    <title>%VITE_APP_NAME%</title>
     <script src="/theme-init.js"></script>
   </head>
   <body>

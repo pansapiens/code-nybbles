@@ -402,7 +402,24 @@ also works. CI doesn't need either.
 - [x] Phase 4: per-course progress (`Progress.courses`, events carry `course`, unstamped events fold into `rust`,
   `DERIVED_VERSION` 4); backup v2 (v1 imports map `experience` to `courses.rust`); course switcher in TopHud
   (hidden with one topic), `/add-course`, onboarding topic step; placement hidden for one-section courses
-- [ ] Phase 5: Brain Nybbles flavour, Bash adapter and `topics/bash/`
+- [x] Phase 5: `flavours/brain-nybbles.yaml` (name, description, base, CSP hosts, topics) read by `vite.config.ts`
+  (`%VITE_*%` in index.html, `src/flavour.ts`) and by content-build's default `--topic`; app renamed Brain Nybbles
+  (UI, PWA, Android `strings.xml`, Capacitor). Bash adapter `tools/languages/bash/` (`bash -n`, run in a scratch
+  home shown as `/home/learner`, clean env). `topics/bash/`: one section, four units, 305 exercises, 402 verified
+  snippets. decode-error may use `verify: run` for runtime errors. Level lesson count: no minimum now (was 3).
+  e2e covers adding a course and switching. Deviations: no `storageName` in the flavour (fixed `code-nybbles`);
+  `appId`/name in `capacitor.config.ts` stay literal; no `language-drift.yml` matrix (Rust drift only)
+- [ ] Bash authoring follow-ups found in Phase 5:
+  - fill-tokens and parsons probes compare stdout only; in Bash a wrong line often fails quietly, so also compare
+    stderr/exit status (authors work around it with hidden `pwd` / `ls -F` checks)
+  - parsons: other orderings of the same lines are not checked, and pipelines often still work reordered
+  - spot-bug with `verify: run` doesn't check the answer line against `main.sh: line N:` in stderr
+  - predict-output `tiles` can't spell multi-line output (tiles join with spaces)
+  - guidebook blocks can't assert output or a non-zero exit
+  - `compiles` default prompt "Does this compile?" (Bash exercises set `prompt:`); a topic string would do
+  - 40-column `MAX_COLS` forces most pipelines onto several lines; maybe per topic
+  - `expectStderr` and baked error output follow GNU coreutils (CI and Linux); macOS authors may see mismatches
+  - the adapter kills only bash on timeout, not leftover background jobs
 
 ## Mascot (separate design task, 01 §4.6)
 

@@ -1,0 +1,175 @@
+id: shell-basics.redirection.two-streams
+title: Output and errors
+icon: split
+concepts: [stream.stderr, redir.stderr, redir.devnull]
+reviewConcepts: [redir.stdout, redir.append]
+lessons:
+  - id: l1
+    exercises:
+      - type: concept
+        id: concept-two-streams
+        title: Two ways out
+        markdown: |
+          A command has **two** output streams:
+
+          - **stdout** (stream 1): normal output, the results
+          - **stderr** (stream 2): error messages
+
+          Both appear on your screen, so they look the same. But they are separate,
+          and you can send each one somewhere different.
+        code:
+          bash: |
+            cat hello.txt nope.txt
+          hidden:
+            before: "echo hello > hello.txt\n"
+          verify: run
+          expectStdout: "hello\n"
+          expectStderr: "cat: nope.txt: No such file or directory"
+          expectExitCode: 1
+        concepts: [stream.stderr]
+
+      - type: predict-output
+        id: predict-error-not-in-file
+        prompt: "`hello.txt` holds `hello`, and `nope.txt` doesn't exist. What ends up in `out.txt`?"
+        code:
+          bash: |
+            cat hello.txt nope.txt > out.txt
+          hidden:
+            before: "echo hello > hello.txt\n"
+            after: "cat out.txt\n"
+          verify: run
+        options:
+          - { id: a, text: "hello" }
+          - { id: b, text: "hello\ncat: nope.txt: No such file or directory", why: "The error goes to stderr, and `>` only redirects stdout. The error still shows on the screen." }
+          - { id: c, text: "cat: nope.txt: No such file or directory", why: "`hello.txt` exists, so its line is normal output and goes into the file." }
+        answer: a
+        explanation: "`>` is short for `1>`: it redirects stdout only. The error message on stderr still goes to the screen."
+        concepts: [stream.stderr, redir.stdout]
+
+      - type: concept
+        id: concept-redirect-err
+        title: Send errors to a file
+        markdown: |
+          Put the stream number in front: **`2>`** sends stderr into a file.
+          Normal output still goes to the screen.
+
+          `>` is really `1>`. The `1` is left out because stdout is the usual choice.
+        code:
+          bash: |
+            cat nope.txt 2> errors.txt
+            cat errors.txt
+          verify: run
+          expectStdout: "cat: nope.txt: No such file or directory\n"
+        concepts: [redir.stderr]
+
+      - type: mcq
+        id: mcq-what-is-2
+        prompt: "What does the `2` in `2>` mean?"
+        options:
+          - { id: a, text: "Stream 2, which is stderr" }
+          - { id: b, text: "Write the output twice", why: "The number picks a stream. It isn't a count." }
+          - { id: c, text: "Keep the last 2 lines", why: "Redirection moves output. It doesn't trim it." }
+        answer: a
+        explanation: "Streams are numbered: 1 is stdout and 2 is stderr. `2>` redirects stream 2."
+        concepts: [redir.stderr]
+
+      - type: fill-tokens
+        id: fill-save-errors
+        prompt: Fill the blank so only the error message goes into `errors.txt`
+        code:
+          bash: |
+            cat notes.txt missing.txt ___1___ errors.txt
+            cat errors.txt
+          hidden:
+            before: "echo 'Call Sam' > notes.txt\n"
+          verify: run
+          expectStdout: "Call Sam\ncat: missing.txt: No such file or directory\n"
+        blanks:
+          "1": { answer: ["2>"] }
+        bank: ["2>", ">", ">>", "<"]
+        explanation: "`2>` catches stderr, so `errors.txt` gets the message about `missing.txt`. `Call Sam` is normal output and stays on the screen."
+        concepts: [redir.stderr]
+
+      - type: decode-error
+        id: decode-error-still-shown
+        prompt: "This error still appeared on the screen, even with `>`. Why?"
+        code:
+          bash: |
+            echo "Making a backup"
+            cat draft.txt > backup.txt
+          verify: run
+          expectStderr: "cat: draft.txt: No such file or directory"
+          expectExitCode: 1
+        options:
+          - { id: a, text: "Errors go to stderr, and `>` only redirects stdout" }
+          - { id: b, text: "`>` couldn't create `backup.txt`", why: "The message is about `draft.txt`, the file `cat` tried to read." }
+          - { id: c, text: "`echo` printed it", why: "`echo` printed `Making a backup`. The message starts with `cat:`, so `cat` printed it." }
+        answer: a
+        explanation: "`draft.txt` doesn't exist, so `cat` reports an error on stderr. `>` sends stdout to `backup.txt`, so the error still reaches the screen."
+        concepts: [stream.stderr, redir.stdout]
+
+      - type: concept
+        id: concept-devnull
+        title: The bin for output
+        markdown: |
+          **`/dev/null`** is a special file that throws away anything written to it.
+          Redirect a stream there when you don't want to see it.
+        code:
+          bash: |
+            cat nope.txt 2> /dev/null
+            echo "No error shown"
+          verify: run
+          expectStdout: "No error shown\n"
+        concepts: [redir.devnull]
+
+      - type: predict-output
+        id: predict-hide-errors
+        prompt: "`hello.txt` holds `hello`, and `nope.txt` doesn't exist. What appears on the screen?"
+        code:
+          bash: |
+            cat hello.txt nope.txt 2> /dev/null
+          hidden:
+            before: "echo hello > hello.txt\n"
+          verify: run
+          expectExitCode: 1
+        options:
+          - { id: a, text: "hello" }
+          - { id: b, text: "cat: nope.txt: No such file or directory", why: "`2>` sends that message to `/dev/null`, where it's thrown away." }
+          - { id: c, text: "hello\ncat: nope.txt: No such file or directory", why: "The error is on stderr, which goes to `/dev/null`." }
+        answer: a
+        explanation: "stdout still goes to the screen, so you see `hello`. The error on stderr is thrown away."
+        concepts: [redir.devnull, redir.stderr]
+
+      - type: mcq
+        id: mcq-hide-results
+        prompt: "You only want to see the error messages from a command. Which line does that?"
+        options:
+          - { id: a, text: "`cat a.txt b.txt > /dev/null`" }
+          - { id: b, text: "`cat a.txt b.txt 2> /dev/null`", why: "That throws away the errors and keeps the normal output, the opposite." }
+          - { id: c, text: "`cat a.txt b.txt < /dev/null`", why: "`<` changes the input. Both outputs still reach the screen." }
+        answer: a
+        explanation: "`>` sends stdout to `/dev/null`, so only stderr, the errors, reaches the screen."
+        concepts: [redir.devnull, stream.stderr]
+
+      - type: true-false
+        id: tf-devnull-keeps
+        prompt: "After `echo hi > /dev/null`, you can read `hi` back with `cat /dev/null`."
+        code:
+          bash: |
+            echo hi > /dev/null
+            cat /dev/null
+            echo "end"
+          verify: run
+          expectStdout: "end\n"
+        answer: false
+        explanation: "`/dev/null` throws everything away, so `cat /dev/null` prints nothing."
+        concepts: [redir.devnull]
+
+      - type: match-pairs
+        id: pairs-streams
+        pairs:
+          - ["stdout", "stream 1, normal output"]
+          - ["stderr", "stream 2, error messages"]
+          - ["2>", "send errors to a file"]
+          - ["/dev/null", "throws output away"]
+        concepts: [stream.stderr, redir.stderr, redir.devnull]

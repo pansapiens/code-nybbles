@@ -107,7 +107,7 @@
     <details class="about">
       <summary>Licences &amp; attributions</summary>
       <p>
-        Code Nybbles is free software under the MIT or Apache-2.0 licence. Course text is
+        {{ APP_NAME }} is free software under the MIT or Apache-2.0 licence. Course text is
         <a href="https://creativecommons.org/licenses/by-sa/4.0/legalcode">CC BY-SA 4.0</a>
         and course code is MIT or Apache-2.0.
         <a href="https://github.com/pansapiens/code-nybbles">Source</a>.
@@ -120,11 +120,11 @@
         </details>
       </template>
       <details>
-        <summary>MIT licence (Code Nybbles)</summary>
+        <summary>MIT licence ({{ APP_NAME }})</summary>
         <pre class="licence">{{ mit }}</pre>
       </details>
       <details>
-        <summary>Apache-2.0 licence (Code Nybbles)</summary>
+        <summary>Apache-2.0 licence ({{ APP_NAME }})</summary>
         <pre class="licence">{{ apache }}</pre>
       </details>
       <p v-if="manifest?.attributions.length">The course draws on:</p>
@@ -140,6 +140,7 @@
 </template>
 
 <script setup lang="ts">
+import { APP_NAME } from '@/flavour'
 import type { ContentManifest } from '@code-nybbles/content-build/schema'
 import { computed, onMounted, ref } from 'vue'
 import apache from '../../../LICENSE-APACHE?raw'
@@ -233,7 +234,7 @@ async function importFile(e: Event) {
     message.value = `Imported ${n} new activity records. Reloading...`
     setTimeout(() => location.reload(), 800)
   } catch {
-    message.value = "That file isn't a Code Nybbles backup."
+    message.value = `That file isn't a ${APP_NAME} backup.`
   }
 }
 async function repair() {

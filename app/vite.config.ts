@@ -1,13 +1,25 @@
-import { copyFileSync } from 'node:fs'
+import { copyFileSync, readFileSync } from 'node:fs'
 import { fileURLToPath, URL } from 'node:url'
 
 import { defineConfig, type Plugin } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import vueDevTools from 'vite-plugin-vue-devtools'
 import { VitePWA } from 'vite-plugin-pwa'
+import { parse } from 'yaml'
+
+/** The build's name, topics and hosts (plans/04 §8.1). `FLAVOUR=<name>` picks flavours/<name>.yaml. */
+const flavour = parse(
+  readFileSync(new URL(`../flavours/${process.env.FLAVOUR ?? 'brain-nybbles'}.yaml`, import.meta.url), 'utf8'),
+) as { name: string; shortName: string; description: string; base: string; connectSrc?: string[] }
+// Vite reads VITE_* from process.env: the app sees them in import.meta.env, index.html as %VITE_...%.
+Object.assign(process.env, {
+  VITE_APP_NAME: flavour.name,
+  VITE_APP_DESCRIPTION: flavour.description,
+  VITE_CONNECT_SRC: (flavour.connectSrc ?? []).join(' '),
+})
 
 // The Capacitor build serves from the WebView origin root (pnpm build:android).
-const BASE = process.env.VITE_BASE ?? '/code-nybbles/'
+const BASE = process.env.VITE_BASE ?? flavour.base
 
 /** GitHub Pages has no rewrites: serve the SPA shell for cold deep links (plans/01 §5.5). */
 function spaFallback(): Plugin {
@@ -32,9 +44,9 @@ export default defineConfig({
       includeAssets: ['favicon.svg', 'icons/apple-touch-icon.png'],
       manifest: {
         id: BASE,
-        name: 'Code Nybbles',
-        short_name: 'Nybbles',
-        description: 'Learn Rust in bite-sized daily lessons.',
+        name: flavour.name,
+        short_name: flavour.shortName,
+        description: flavour.description,
         start_url: BASE,
         scope: BASE,
         display: 'standalone',

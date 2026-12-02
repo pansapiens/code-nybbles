@@ -5,7 +5,7 @@
     <h1 class="md" v-html="exercise.prompt" />
     <CodeCard v-if="exercise.code" :code="exercise.code.source" :line-numbers="exercise.type === 'decode-error'" />
     <MemoryDiagram v-if="diagram" :diagram="diagram" />
-    <pre v-if="compilerOutput" class="terminal" tabindex="0" aria-label="Compiler output">{{ compilerOutput }}</pre>
+    <pre v-if="compilerOutput" class="terminal" tabindex="0" aria-label="Error output">{{ compilerOutput }}</pre>
     <OptionList
       v-model="picked"
       :options="options"

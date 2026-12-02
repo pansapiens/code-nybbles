@@ -1,0 +1,5 @@
+id: bash
+title: Bash
+mascot: shell
+sections:
+  - 01-shell-basics

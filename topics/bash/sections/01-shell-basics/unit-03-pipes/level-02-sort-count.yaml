@@ -1,0 +1,370 @@
+id: shell-basics.pipes.sort-count
+title: Sort, count and cut
+icon: sort
+concepts: [cmd.sort, cmd.uniq, cmd.cut, cmd.tr, pipe.oneliner]
+reviewConcepts: [pipe.basic, cmd.grep, cmd.wc, cmd.head-tail]
+lessons:
+  - id: l1
+    exercises:
+      - type: concept
+        id: concept-sort
+        title: Sorting lines
+        markdown: |
+          `sort` prints its input with the lines in order, A to Z. It reads a file
+          or a pipe, and it never changes the file itself.
+        code:
+          bash: |
+            printf 'pear\napple\nfig\n' | sort
+          verify: run
+          expectStdout: "apple\nfig\npear\n"
+        concepts: [cmd.sort]
+
+      - type: predict-output
+        id: predict-sort-capitals
+        code:
+          bash: |
+            printf 'zoe\nAnn\nBen\namy\n' | sort
+          verify: run
+        options:
+          - { id: a, text: "Ann\nBen\namy\nzoe" }
+          - { id: b, text: "amy\nAnn\nBen\nzoe", why: "In this shell, `sort` compares character codes, and every capital letter comes before every lowercase one." }
+          - { id: c, text: "zoe\namy\nBen\nAnn", why: "That's reverse order, which needs `sort -r`." }
+        answer: a
+        explanation: "Capital letters sort before lowercase ones here, so `Ann` and `Ben` come before `amy`. Some systems sort `amy` first; it depends on the language settings."
+        difficulty: 3
+        concepts: [cmd.sort]
+
+      - type: concept
+        id: concept-sort-n
+        title: Sorting numbers
+        markdown: |
+          Plain `sort` compares text, one character at a time, so `10` comes
+          before `9` (because `1` comes before `9`).
+
+          | Option | What it does |
+          |---|---|
+          | `-n` | compares numbers by value |
+          | `-r` | reverses the order |
+          | `-rn` | biggest number first |
+        code:
+          bash: |
+            printf '10\n9\n100\n' | sort -n
+          verify: run
+          expectStdout: "9\n10\n100\n"
+        concepts: [cmd.sort]
+
+      - type: predict-output
+        id: predict-sort-text-numbers
+        code:
+          bash: |
+            printf '10\n9\n100\n' | sort
+          verify: run
+        options:
+          - { id: a, text: "10\n100\n9" }
+          - { id: b, text: "9\n10\n100", why: "That's `sort -n`. Plain `sort` compares characters, and `1` comes before `9`." }
+          - { id: c, text: "100\n10\n9", why: "That's biggest first, which needs `sort -rn`." }
+        answer: a
+        explanation: "Text order looks at the first character: `1`, `1`, `9`. `10` is a prefix of `100`, so it comes first."
+        difficulty: 3
+        concepts: [cmd.sort]
+
+      - type: predict-output
+        id: predict-sort-rn
+        code:
+          bash: |
+            printf '3\n12\n7\n' | sort -rn
+          verify: run
+        options:
+          - { id: a, text: "12\n7\n3" }
+          - { id: b, text: "3\n7\n12", why: "`-r` reverses the order, so the biggest comes first." }
+          - { id: c, text: "7\n3\n12", why: "That's reversed text order (`sort -r`). `-n` compares the numbers by value." }
+        answer: a
+        explanation: "`-n` compares by value and `-r` puts the biggest first."
+        concepts: [cmd.sort]
+
+      - type: fill-tokens
+        id: fill-sort-biggest
+        prompt: Fill the blank to print the biggest number in `nums.txt`
+        code:
+          bash: |
+            sort ___1___ nums.txt | head -n 1
+          hidden:
+            before: |
+              printf '10\n9\n100\n' > nums.txt
+          verify: run
+          expectStdout: "100\n"
+        blanks:
+          "1": { answer: ["-rn"] }
+        bank: ["-rn", "-n", "-r"]
+        explanation: "`-rn` sorts by value, biggest first, so `head -n 1` gets `100`. `-r` alone would put `9` first, because it reverses text order."
+        concepts: [cmd.sort, cmd.head-tail]
+
+      - type: mcq
+        id: mcq-sort-ten-nine
+        prompt: "Why does plain `sort` put `10` before `9`?"
+        options:
+          - { id: a, text: "It compares text one character at a time, and `1` comes before `9`" }
+          - { id: b, text: "It keeps the lines in the order they arrived", why: "`sort` always reorders. It just compares text, not values." }
+          - { id: c, text: "Bigger numbers always go first", why: "Biggest first needs `-rn`. Here it's text order." }
+        answer: a
+        explanation: "Use `sort -n` whenever the lines are numbers."
+        concepts: [cmd.sort]
+
+      - type: true-false
+        id: tf-sort-changes-file
+        prompt: "`sort names.txt` changes the order of the lines inside `names.txt`."
+        answer: false
+        explanation: "`sort` prints a sorted copy. The file stays as it was, unless you save the output with `>`."
+        concepts: [cmd.sort]
+
+  - id: l2
+    exercises:
+      - type: concept
+        id: concept-uniq
+        title: Removing repeats
+        markdown: |
+          `uniq` drops a line when it is the same as the line **just before** it.
+          Repeats that are apart stay, so `sort` first to bring them together.
+        code:
+          bash: |
+            printf 'a\nb\na\n' | sort | uniq
+          verify: run
+          expectStdout: "a\nb\n"
+        concepts: [cmd.uniq, cmd.sort]
+
+      - type: predict-output
+        id: predict-uniq-unsorted
+        code:
+          bash: |
+            printf 'a\na\nb\na\n' | uniq
+          verify: run
+        options:
+          - { id: a, text: "a\nb\na" }
+          - { id: b, text: "a\nb", why: "The last `a` isn't next to another `a`, so `uniq` keeps it." }
+          - { id: c, text: "b", why: "`uniq` keeps one copy of each repeated line; it doesn't drop them all." }
+        answer: a
+        explanation: "Only the first two `a` lines are next to each other, so only they are squashed into one."
+        concepts: [cmd.uniq]
+
+      - type: predict-output
+        id: predict-sort-uniq
+        code:
+          bash: |
+            printf 'a\na\nb\na\n' | sort | uniq
+          verify: run
+        options:
+          - { id: a, text: "a\nb" }
+          - { id: b, text: "a\nb\na", why: "`sort` puts all three `a` lines together first, so `uniq` squashes them all." }
+          - { id: c, text: "b\na", why: "`sort` puts `a` before `b`." }
+        answer: a
+        explanation: "`sort | uniq` is the usual way to list each different line once."
+        concepts: [cmd.uniq, cmd.sort]
+
+      - type: concept
+        id: concept-uniq-c
+        title: Counting repeats
+        markdown: |
+          `uniq -c` puts a count in front of each line: how many times it was
+          repeated. Again, `sort` first so the repeats are together.
+          The counts are padded with spaces on the left.
+        code:
+          bash: |
+            sort pets.txt | uniq -c
+          hidden:
+            before: |
+              printf 'cat\ndog\ncat\n' > pets.txt
+          verify: run
+          expectStdout: "      2 cat\n      1 dog\n"
+        concepts: [cmd.uniq]
+
+      - type: mcq
+        id: mcq-uniq-c-apart
+        prompt: "What does `uniq -c` report for `b` here?"
+        code:
+          bash: |
+            printf 'b\na\nb\n' | uniq -c
+          verify: run
+        options:
+          - { id: a, text: "`b` twice, with a count of 1 each time" }
+          - { id: b, text: "`b` once, with a count of 2", why: "The two `b` lines aren't next to each other. You'd need `sort` first." }
+          - { id: c, text: "Nothing: `b` is dropped", why: "`uniq` never drops a line completely; it keeps one of each group." }
+        answer: a
+        explanation: "Without `sort`, each `b` is its own group of one."
+        concepts: [cmd.uniq]
+
+      - type: fill-tokens
+        id: fill-uniq-c
+        prompt: Fill the blanks to count how many times each pet appears
+        code:
+          bash: |
+            sort pets.txt | ___1___ ___2___
+          hidden:
+            before: |
+              printf 'dog\ncat\ndog\n' > pets.txt
+          verify: run
+          expectStdout: "      1 cat\n      2 dog\n"
+        blanks:
+          "1": { answer: ["uniq"] }
+          "2": { answer: ["-c"] }
+        bank: ["uniq", "-c", "sort", "-n"]
+        explanation: "`sort` groups the repeats, then `uniq -c` counts each group."
+        concepts: [cmd.uniq, cmd.sort]
+
+      - type: spot-bug
+        id: spot-sort-not-numeric
+        prompt: "`scores.txt` holds the numbers `9`, `40` and `100`. This should print the highest score, but prints `9`. Tap the line with the mistake."
+        code:
+          bash: |
+            grep -v '#' scores.txt |
+              sort |
+              tail -n 1
+          hidden:
+            before: |
+              printf '# scores\n9\n40\n100\n' > scores.txt
+          verify: run
+          expectStdout: "9\n"
+        answer: 2
+        explanation: "Plain `sort` uses text order, where `9` comes last. `sort -n` would put `100` last."
+        concepts: [cmd.sort, cmd.head-tail, cmd.grep]
+
+      - type: true-false
+        id: tf-uniq-everywhere
+        prompt: "On its own, `uniq` removes every repeated line in its input, wherever the repeats are."
+        answer: false
+        explanation: "`uniq` only compares each line with the one just before it. Use `sort | uniq` to catch them all."
+        concepts: [cmd.uniq]
+
+  - id: l3
+    exercises:
+      - type: concept
+        id: concept-cut
+        title: Picking a field
+        markdown: |
+          `cut -d ',' -f 2` splits each line at every `,` and keeps the 2nd piece.
+          `-d` sets the **delimiter**, the character to split on, and `-f` picks
+          the **field**.
+        code:
+          bash: |
+            echo 'ana,32,perth' | cut -d ',' -f 2
+          verify: run
+          expectStdout: "32\n"
+        concepts: [cmd.cut]
+
+      - type: predict-output
+        id: predict-cut-colon
+        code:
+          bash: |
+            echo 'root:x:0:0' | cut -d ':' -f 1
+          verify: run
+        options:
+          - { id: a, text: "root" }
+          - { id: b, text: "x", why: "Fields count from 1, so `-f 1` is the first piece." }
+          - { id: c, text: "root:x:0:0", why: "`cut` splits at each `:` and keeps only the field you ask for." }
+        answer: a
+        explanation: "Split at `:`, the first field is `root`."
+        concepts: [cmd.cut]
+
+      - type: concept
+        id: concept-tr
+        title: Changing characters
+        markdown: |
+          `tr` swaps characters as text flows through it. Each character in the
+          first set becomes the matching one in the second set.
+
+          | Command | What it does |
+          |---|---|
+          | `tr 'a-z' 'A-Z'` | lowercase to capitals |
+          | `tr ' ' '\n'` | each space becomes a new line |
+          | `tr -d '!'` | deletes every `!` |
+        code:
+          bash: |
+            echo 'hi there!' | tr 'a-z' 'A-Z'
+          verify: run
+          expectStdout: "HI THERE!\n"
+        concepts: [cmd.tr]
+
+      - type: predict-output
+        id: predict-tr-swap
+        code:
+          bash: |
+            echo 'hello world' | tr 'lo' 'xy'
+          verify: run
+        options:
+          - { id: a, text: "hexxy wyrxd" }
+          - { id: b, text: "hexyo world", why: "`tr` swaps single characters, not the text `lo`. Every `l` becomes `x` and every `o` becomes `y`." }
+          - { id: c, text: "hello world", why: "`tr` changes every `l` and every `o` it sees." }
+        answer: a
+        explanation: "`tr 'lo' 'xy'` maps `l` to `x` and `o` to `y`, everywhere in the line."
+        difficulty: 3
+        concepts: [cmd.tr]
+
+      - type: concept
+        id: concept-oneliner
+        title: Most common word
+        markdown: |
+          Small commands joined by pipes make a **one-liner**. This one finds the
+          most common word: put one word per line, sort, count the repeats, sort
+          by count with the biggest first, and keep the top line.
+        code:
+          bash: |
+            tr ' ' '\n' < words.txt |
+              sort |
+              uniq -c |
+              sort -rn |
+              head -n 1
+          hidden:
+            before: |
+              echo 'the cat saw the dog and the bird' > words.txt
+          verify: run
+          expectStdout: "      3 the\n"
+        concepts: [pipe.oneliner, cmd.tr, cmd.sort, cmd.uniq, cmd.head-tail]
+
+      - type: parsons
+        id: parsons-oneliner
+        prompt: "Arrange the lines to print the most common word in `notes.txt`, with its count"
+        lines:
+          - { id: l1, text: "tr ' ' '\\n' < notes.txt |" }
+          - { id: l2, text: "sort |" }
+          - { id: l3, text: "uniq -c |" }
+          - { id: l4, text: "sort -rn |" }
+          - { id: l5, text: "head -n 1" }
+        distractors:
+          - { id: d1, text: "uniq |" }
+          - { id: d2, text: "tail -n 1" }
+        answer: [l1, l2, l3, l4, l5]
+        verify:
+          harness: |
+            echo 'or to be or not to or' > notes.txt
+            {{solution}}
+          mode: run
+          expectStdout: "      3 or\n"
+        explanation: "One word per line, sort to group them, count each group, biggest count first, then the top line."
+        difficulty: 3
+        concepts: [pipe.oneliner, cmd.tr, cmd.sort, cmd.uniq]
+
+      - type: spot-bug
+        id: spot-cut-field
+        prompt: "Each line of `people.csv` is `name,city`. This should list the cities, but prints names. Tap the line with the mistake."
+        code:
+          bash: |
+            cut -d ',' -f 1 people.csv |
+              sort |
+              uniq
+          hidden:
+            before: |
+              printf 'ana,perth\nbo,oslo\ncy,perth\n' > people.csv
+          verify: run
+          expectStdout: "ana\nbo\ncy\n"
+        answer: 1
+        explanation: "The city is the 2nd field, so line 1 needs `-f 2`."
+        concepts: [cmd.cut, pipe.oneliner]
+
+      - type: match-pairs
+        id: pairs-tools
+        pairs:
+          - ["sort -n", "order by number"]
+          - ["uniq -c", "count repeats next to each other"]
+          - ["cut -f 2", "keep the second field"]
+          - ["tr -d", "delete characters"]
+          - ["head -n 1", "keep the first line"]
+        concepts: [cmd.sort, cmd.uniq, cmd.cut, cmd.tr, cmd.head-tail]

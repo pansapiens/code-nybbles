@@ -1,6 +1,6 @@
 <template>
   <nav class="app-nav" aria-label="Main">
-    <div class="brand">Code Nybbles</div>
+    <div class="brand">{{ APP_NAME }}</div>
     <RouterLink v-for="item in ITEMS" :key="item.to" :to="item.to" class="nav-item">
       <AppIcon :name="item.icon" :size="28" />
       <span class="label">{{ item.label }}</span>
@@ -9,6 +9,7 @@
 </template>
 
 <script setup lang="ts">
+import { APP_NAME } from '@/flavour'
 import { RouterLink } from 'vue-router'
 import AppIcon, { type IconName } from './AppIcon.vue'
 

@@ -1,0 +1,13 @@
+id: shell-basics.pipes
+title: Pipes and one-liners
+description: Send one command's output into the next, filter and count lines, and chain commands on success or failure.
+colour: teal
+guidebook: guidebook.md
+bookRef: https://www.gnu.org/software/bash/manual/html_node/Pipelines.html
+path:
+  - level: level-01-pipes-grep
+  - level: level-02-sort-count
+  - chest
+  - level: level-03-chaining
+  - practice
+  - checkpoint: checkpoint-pipes
