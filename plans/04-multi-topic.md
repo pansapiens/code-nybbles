@@ -52,7 +52,10 @@ schema, build and verifier). Grouped by where it should move.
 | `wrap: auto` (wrap in `fn main() {}`) | `schema.ts`, `build.ts caseSource` | Adapter `wrap()` hook |
 | `primaryErrorLine`, `shownErrorLine` (parse rustc's ` --> main.rs:3:5`) | `build.ts` | Adapter `errorLine()` hook |
 | `roteCodes` (bare `E0382` codes in answers) | `build.ts` | Adapter hook, optional |
-| rustc driver, cache, pinned toolchain | `verify.ts`, `tools/rust-verify/` | `tools/languages/rust/` |
+| `guidebookCases` (`/^rust\b/` fences, `E\d{4}`), `buildLevel` (`fence('rust', ...)`) | `build.ts` | Use topic language id and adapter `errorCode` |
+| `fn main` lint under `wrap: auto` | `build.ts` `checkExercise` | Optional adapter `lint()` hook |
+| `attributionsMarkdown` (`content/LICENSE` and licence wording) | `build.ts` | Read licence path/summary from topic config |
+| rustc driver, cache, pinned toolchain, `/panicked at/` check | `verify.ts`, `tools/rust-verify/` | `tools/languages/rust/` (shared runner keeps cache/pool) |
 | `Colour` enum value `rust` | `schema.ts` | Palette name; rename to `copper` (cosmetic) |
 | Exercise types `compiles`, `spot-bug`, `decode-error` | `schema.ts` | Stay generic, but require a topic whose adapter can compile (§5.3) |
 | `Diagram` (stack/heap) | `schema.ts`, `MemoryDiagram.vue` | Generic; becomes one kind of `figure` (§5.4) |
@@ -72,6 +75,7 @@ schema, build and verifier). Grouped by where it should move.
 | Rust keyword highlighter | `components/highlight.ts` |
 | `.code.rust` reads (about 10 places) | `exercises/*.vue`, `exercises/grade.ts`, `views/LessonView.vue`, `views/dev/ContentPreview.vue` |
 | Content loaded from `content/manifest.json` (single course) | `content/loader.ts` |
+| Hard-coded "Code Nybbles" app name | `router/index.ts`, `components/AppNav.vue`, `App.vue`, `views/OnboardingView.vue`, `views/SettingsView.vue`, `services/calendar.ts` |
 
 ### 2.4 Build, deploy and packaging (driven by the flavour file)
 
@@ -125,14 +129,16 @@ The move is a `git mv content topics/rust`, so history is kept.
 app/public/content/
   topics.json                     # index for this flavour: [{ id, title, colour, icon, manifest }]
   rust/manifest.json              # today's manifest, plus the resolved topic config
-  rust/<section>.<hash>.json
+  rust/section-<id>.json          # section bundles (content hashes stay in manifest.json)
+  rust/assets/...                 # copied from topics/rust/assets/
   bash/...
 ```
 
 `content-build` takes `--flavour flavours/brain-nybbles.yaml` (or `--topic rust` for a quick single-topic
-build) and writes one folder per topic plus `topics.json`. The service worker precaches all of them, so a
-multi-topic build stays fully offline. If bundle size becomes a problem, precache only the active topic and
-fetch others on switch (§8.4).
+build) and writes one folder per topic plus `topics.json`. Topic assets (`assets/*`) are copied into
+`app/public/content/<id>/assets/`, and small licence notice text files are inlined into `manifest.json`.
+The service worker precaches all of them, so a multi-topic build stays fully offline. If bundle size
+becomes a problem, precache only the active topic and fetch others on switch (§8.4).
 
 ## 4. Topic config (`topics/<id>/topic.yaml`)
 
@@ -187,6 +193,10 @@ Rules:
   them whole.
 - `language` is optional. Without it, code-dependent exercise types are rejected by the build (§5.3) and the
   Playground is hidden.
+- `achievements.course-complete` is optional; omit it for short or work-in-progress topics (such as the Bash
+  pilot) so learners do not earn a permanent completion badge for a stub course.
+- `icon` is copied by `content-build` into `app/public/content/<id>/`, and `licences[].notice` text files are
+  inlined into `manifest.json` so Settings can render them without extra fetches.
 
 ## 5. Content schema changes
 
@@ -218,18 +228,24 @@ export interface LanguageAdapter {
   version(): Promise<string>                   // cache key part (rustc --version)
   /** Turn a shown snippet into a runnable source (Rust: wrap in fn main; Bash: identity). */
   prepare(source: string, opts: { wrap: string; hidden?: { before?: string; after?: string }; mode: CaseMode }): string
-  run(cases: Case[], options: Record<string, unknown>): Promise<CaseResult[]>
+  /** Compile and/or run one case in `dir`, returning the raw Outcome for shared caching and checking. */
+  execute(c: Case, dir: string, options: Record<string, unknown>): Promise<Outcome>
   /** Pattern for expectErrors codes, or undefined if the language has none (Bash). */
   errorCode?: RegExp
   /** 1-based line the tool reports for the first error, for spot-bug checks. */
   errorLine?(output: string): number | undefined
+  /** Optional language-specific static lint (Rust: top-level `fn` without `main` under `wrap: auto`). */
+  lint?(source: string, opts: { wrap: string; mode: CaseMode }): string | undefined
   /** Supported verify modes; content using others fails the build. */
   modes: CaseMode[]
 }
 ```
 
-The outcome cache (`(tool version, options, mode, source)`) and parallelism stay in shared code, so each
-adapter is only the process call and output parsing. The Bash adapter (Phase 5) is described in §9.
+The outcome cache (`(tool version, options, mode, source)`), inflight deduplication, worker pool and
+expectation checks stay in shared code (`verify.ts`), so each adapter is only the process call and output
+parsing (returning a normalised `Outcome`, including `panicked?: boolean` where applicable). Add optional
+`expectExitCode` and `expectStderr` expectations on `verify: run` so interpreted languages like Bash can
+verify runtime errors as well as syntax errors. The Bash adapter (Phase 5) is described in §9.
 
 ### 5.3 Exercise types by topic capability
 
@@ -267,7 +283,8 @@ plugin so the app does not need a maths renderer.
 ### 6.1 Topic runtime
 
 - `content/loader.ts`: load `topics.json`, then the active topic's manifest and sections. All existing
-  functions gain a `topicId` parameter (or read it from a store); cache keys include it.
+  functions gain a `topicId` parameter (or read it from a store), resolve section URLs under `${topicId}/`,
+  and cache manifests and sections keyed by `topicId` / hash.
 - New `stores/topic.ts` (or a field in the settings store): `activeTopic`, persisted in localStorage.
   Default: the flavour's first topic.
 - `useTopic()` returns the resolved topic config with string defaults applied.
@@ -292,8 +309,10 @@ topics, so a build never allows origins it does not use.
 
 Split `ACHIEVEMENTS` into the rule (generic, in `domain/progress.ts`) and the wording (topic config, with
 generic defaults: "Year of practice", "Early bird", "Course complete"). `BEGINNER_FINAL` moves to the
-topic's `achievements.course-complete.level`. In a multi-topic app, course achievements are per topic
-(`course-complete:rust`); streak, time-of-day and XP achievements stay global.
+topic's optional `achievements.course-complete.level`, passed into `Ctx` (`courseFinalLevel?: string`) so
+`domain/progress.ts` stays pure and decoupled from `topics.json`. In a multi-topic app, course achievements
+are per topic (`course-complete:rust`); global achievements (`hello-world`, `perfectionist`, `checkpoint`,
+streak, time-of-day and XP) sum across `p.courses` where needed.
 
 The id `early-crab` is already stored in users' events, so keep it as the id and change only the
 displayed title per topic, or map the old id when folding. Same for `rustacean-initiate`.
@@ -301,10 +320,14 @@ displayed title per topic, or map the old id when folding. Same for `rustacean-i
 ### 6.5 Onboarding and profile
 
 - `experience: 'new' | 'other-lang' | 'some-rust'` becomes `'new' | 'related' | 'some'`, with labels from
-  topic strings. Map `some-rust` to `some` when reading old profiles and backups.
+  topic strings. Because experience is per topic, `Profile` gains
+  `courses?: Record<string, { experience: Experience; addedAt: number }>`; migrate the old top-level
+  `experience` (`some-rust` -> `some`) into `courses.rust` when reading old profiles and v1 backups.
 - In a multi-topic flavour, onboarding gains a first step "What do you want to learn?" (the switcher list),
   skipped when the flavour has one topic. Experience and placement are asked per topic, the first time the
   learner opens it.
+- Only offer the placement test when a topic has at least two sections (`sections.length >= 2`), since
+  passing placement on a one-section course (like the Bash pilot) would skip the entire course.
 
 ### 6.6 Topic switcher UI
 
@@ -312,6 +335,8 @@ displayed title per topic, or map the old id when folding. Same for `rustacean-i
   `BottomSheet` listing the learner's courses with their icon, title and level progress, plus "Add a course".
 - "Add a course" shows the flavour's other topics; choosing one runs that topic's experience question and
   optional placement, then switches.
+- Switching topics navigates to `/` (Learn) so switching away from a topic-scoped route (`/playground`,
+  `/guidebook/:unitId`, `/practice/*`) never leaves the learner on a broken screen.
 - Profile shows per-course XP and progress, and the global streak.
 
 ## 7. Progress and storage
@@ -322,34 +347,40 @@ Following Duolingo's model, which learners already understand:
 
 | Global | Per course |
 |---|---|
-| streak, freezes, repair | levels completed, crowns/stars |
+| streak, freezes, repair | levels completed, crowns/stars, opened chests |
 | gems, shop purchases | concept strengths (SRS) |
 | hearts | mistakes queue |
 | daily goal and daily XP | course XP total |
-| time-of-day and streak achievements | placement result, experience |
+| time-of-day, streak and global count achievements | placement result, experience |
 | profile, settings, reminders | course-complete achievement |
 
 Any lesson in any course extends the global streak and counts towards the daily goal.
 
 ### 7.2 Event and state changes
 
-- Add `course?: string` to the payloads of `lesson_completed`, `practice_completed`, `placement_completed`
-  and `progress_rewound`. Absent means `rust` (every existing event is Rust).
+- Add `course?: string` to the payloads of `lesson_completed`, `practice_completed`, `placement_completed`,
+  `progress_rewound`, and `gems_awarded` (used for `reason: 'path-chest'`). Absent means `rust` (every
+  existing event is Rust).
 - `Progress` keeps its global fields and gains `courses: Record<string, CourseProgress>` holding `levels`,
-  `concepts`, `mistakes`, `xp`, `checkpointsPassed`, `perfectLessons`. Global `xp` stays as the sum, so the
-  existing XP achievements are unchanged.
+  `openedChests`, `concepts`, `mistakes`, `xp`, `checkpointsPassed`, `perfectLessons`. Global `xp` stays as
+  the sum, so existing XP achievements are unchanged; global count achievements (`hello-world`,
+  `perfectionist`, `checkpoint`) sum across `courses`.
 - Bump `DERIVED_VERSION`; the snapshot rebuilds from events on next launch, as designed (01 §6).
-- Exercise refs (`level/lesson/exercise`) and concept ids are only unique within a course, which is why they
-  live under `courses[id]` rather than being prefixed.
-- Backup format: `schemaVersion: 2`, events carry `course`; importing a v1 backup reads missing `course` as
-  `rust`. Import must accept both.
+- Exercise refs (`level/lesson/exercise`), chest ids and concept ids are only unique within a course, which
+  is why they live under `courses[id]` rather than being prefixed.
+- Backup format: `schemaVersion: 2`, events carry `course` and `profile` carries `courses` (per-topic
+  experience). Importing a v1 backup reads missing `course` as `rust` and maps `profile.experience` into
+  `profile.courses.rust`. Import must accept both.
 
 ### 7.3 Storage names
 
 The IndexedDB name and localStorage prefix come from the flavour (`storageName`), default `code-nybbles`.
 The existing Rust flavour keeps `code-nybbles`, so current users' data is untouched. A separate flavour on a
 different origin (or a different Android app id) has its own storage anyway; on the same origin the name
-keeps them apart.
+keeps them apart. Include `activeTopic` in the settings store (or `SETTINGS_KEYS`) so backup/restore
+preserves it. Note that `app/public/theme-init.js` reads `'code-nybbles:theme'` directly before Vite boots;
+this stays valid while `storageName` is `code-nybbles`, and would need build-time injection if another
+flavour ever changed `storageName`.
 
 Data loss is the main risk in this whole plan, so Phase 4 needs a test that folds a recorded v1 event log
 (no `course` fields) and gets the same Rust progress as before.
@@ -389,7 +420,9 @@ the flavour's public parts from `topics.json`.
   per flavour, generated from the flavour YAML by a small script before `cap sync`. This keeps one
   `android/` project.
 - Decision: Brain Nybbles is the only Android app, keeping the existing application id, so no product
-  flavours are needed. Only the displayed name changes.
+  flavours are needed. Only the displayed name changes (update both `capacitor.config.ts` and
+  `app/android/app/src/main/res/values/strings.xml`, since `cap sync` does not rewrite `app_name` or
+  `title_activity_main`).
 
 ### 8.4 Size
 
@@ -426,7 +459,8 @@ Each phase ends with all tests passing, the Rust app behaving as before, and a c
 - Replace every string and constant listed in §2.3 with `useTopic()` lookups or generic defaults; split
   achievements (§6.4); highlighter table (§6.2); runner map (§6.3); experience enum migration (§6.5);
   licences in Settings from topic config.
-- Add a guard test: `grep -rniE "rust|ferris|rustacean" app/src` outside the language tables returns nothing.
+- Add a guard test: `grep -rniE "\b(rust|ferris|rustacean)\b" app/src` outside the language/runner tables
+  and the v1 event/profile `'rust'` migration fallback returns nothing.
 - Check: e2e screenshots of the Rust flavour unchanged apart from intended wording.
 
 ### Phase 4: per-course progress and the switcher
@@ -439,16 +473,20 @@ Each phase ends with all tests passing, the Rust app behaving as before, and a c
 
 ### Phase 5: Brain Nybbles flavour and a second code topic (Bash pilot)
 
-- `flavours/brain-nybbles.yaml` and the Vite plugin (§8.1); rename displayed app name to Brain Nybbles.
+- `flavours/brain-nybbles.yaml` and the Vite plugin (§8.1); rename displayed app name to Brain Nybbles
+  (including app UI strings in §2.3 and Android `strings.xml` in §8.3).
 - `tools/languages/bash/` adapter:
   - `run`: `bash main.sh` in a fresh temporary directory with a clean environment
-    (`env -i PATH=/usr/bin:/bin HOME=<tmp> LC_ALL=C.UTF-8`), stdin piped, a timeout, stdout captured.
-    Content is our own and reviewed, so this is isolation from the developer's environment, not a security
-    sandbox. ponytail: no bubblewrap/container; add one if third-party content is ever accepted.
+    (`env -i PATH=/usr/bin:/bin HOME=<tmp> LC_ALL=C.UTF-8`), stdin piped, a timeout, stdout and stderr
+    captured. Supports `expectExitCode` and `expectStderr` for runtime-error exercises (`spot-bug`,
+    `decode-error`) that pass `bash -n`. Content is our own and reviewed, so this is isolation from the
+    developer's environment, not a security sandbox. ponytail: no bubblewrap/container; add one if
+    third-party content is ever accepted.
   - `compile` / `compile-fail`: `bash -n` (syntax check only). Errors have no codes, so `expectErrorMessage`
     is used; `errorLine` parses `main.sh: line N:`.
   - `version()`: first line of `bash --version`. Snippets must avoid output that differs between machines
-    (`ls -l` dates, `$RANDOM`, process ids); fixture files are created with `hidden.before`.
+    (`ls -l` dates, `$RANDOM`, process ids, and GNU vs BSD coreutils quirks such as `uniq -c` leading spaces);
+    fixture files are created with `hidden.before`.
   - Background jobs: snippets that print from `&` jobs use `wait` so output order is deterministic.
 - `topics/bash/`: one short section, enough to be a useful start, written for this project:
   1. First commands: `echo`, `pwd`, `ls`, `cd`, `cat`, `mkdir`, `touch`, `cp`, `mv`, `rm`, reading `man`/`--help`.
