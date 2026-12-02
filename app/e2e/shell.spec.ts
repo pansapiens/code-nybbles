@@ -95,10 +95,10 @@ test('a perfect first lesson awards XP, extends the streak and shows a combo', a
   await expect(page.getByRole('heading', { name: '1 day streak!' })).toBeVisible()
   await page.getByRole('button', { name: 'Continue' }).click()
   await expect(page.getByRole('heading', { name: 'Hello, World!' })).toBeVisible()
-  // Early Crab (before 7am) and Night Owl (after 10pm) can follow Hello, World! and each add 25 gems.
+  // Early Bird (before 7am) and Night Owl (after 10pm) can follow Hello, World! and each add 25 gems.
   let gems = 30
   const streak = page.getByRole('button', { name: '1 day streak' })
-  const timeOfDay = page.getByRole('heading', { name: /Early Crab|Night Owl/ })
+  const timeOfDay = page.getByRole('heading', { name: /Early Bird|Night Owl/ })
   await page.getByRole('button', { name: 'Continue' }).click()
   await expect(streak.or(timeOfDay)).toBeVisible()
   if (await timeOfDay.isVisible()) {

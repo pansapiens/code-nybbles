@@ -2,14 +2,14 @@
   <main class="view stack onboarding">
     <template v-if="step === 'welcome'">
       <h1>Welcome to Code Nybbles</h1>
-      <p>Learn Rust in small, friendly steps. A few quick questions first, then you will be writing code within a minute.</p>
+      <p>{{ topic.text('intro') }}</p>
       <DuoButton block @click="step = 'experience'">Get started</DuoButton>
     </template>
 
     <template v-else-if="step === 'experience'">
-      <h1>How much Rust do you know?</h1>
+      <h1>{{ topic.text('experienceQuestion') }}</h1>
       <DuoButton v-for="o in EXPERIENCE" :key="o.value" block variant="secondary" @click="chooseExperience(o.value)">
-        {{ o.label }}
+        {{ topic.text(o.label) }}
       </DuoButton>
     </template>
 
@@ -53,12 +53,15 @@ import { loadCourse } from '@/content/loader'
 import { unitNodes } from '@/domain/path'
 import { DAILY_GOALS } from '@/domain/progress'
 import { useProgressStore } from '@/stores/progress'
+import { useTopicStore } from '@/stores/topic'
 
 const EXPERIENCE = [
-  { value: 'new', label: 'I am new to programming' },
-  { value: 'other-lang', label: 'I know another language' },
-  { value: 'some-rust', label: 'I know some Rust' },
+  { value: 'new', label: 'experienceNew' },
+  { value: 'related', label: 'experienceRelated' },
+  { value: 'some', label: 'experienceSome' },
 ] as const
+const topic = useTopicStore()
+void topic.load()
 
 const router = useRouter()
 const game = useProgressStore()

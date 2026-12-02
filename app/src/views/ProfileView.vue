@@ -23,7 +23,7 @@
 
     <h2>Achievements</h2>
     <ul class="achievements">
-      <li v-for="a in ACHIEVEMENTS" :key="a.id" :class="{ earned: !!game.state.achievements[a.id] }">
+      <li v-for="a in achievements" :key="a.id" :class="{ earned: !!game.state.achievements[a.id] }">
         <AppIcon :name="game.state.achievements[a.id] ? 'star' : 'lock'" :size="28" />
         <div>
           <strong>{{ a.title }}</strong>
@@ -41,9 +41,13 @@ import AppIcon from '@/components/AppIcon.vue'
 import { addDays } from '@/domain/dates'
 import { ACHIEVEMENTS } from '@/domain/progress'
 import { useProgressStore } from '@/stores/progress'
+import { useTopicStore } from '@/stores/topic'
 
 const game = useProgressStore()
 void game.load()
+const topic = useTopicStore()
+void topic.load()
+const achievements = computed(() => [...ACHIEVEMENTS, ...topic.achievements])
 
 const joined = computed(() =>
   new Date(game.profile!.createdAt).toLocaleDateString(undefined, { month: 'long', year: 'numeric' }),

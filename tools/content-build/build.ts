@@ -645,7 +645,12 @@ export async function buildContent(opts: BuildOptions): Promise<BuildResult> {
   const stats = { exercises: 0, snippets: 0, compiled: 0 }
   const course = load(Course, join(root, 'course.yaml'), issues, root)
   // topic.yaml is optional: without it the topic has no language (plans/04 §4).
-  const topic = existsSync(join(root, 'topic.yaml')) ? load(Topic, join(root, 'topic.yaml'), issues, root) : {}
+  const topic = existsSync(join(root, 'topic.yaml')) ? load(Topic, join(root, 'topic.yaml'), issues, root) : Topic.parse({})
+  for (const l of topic?.licences ?? []) {
+    const file = join(root, l.notice)
+    if (existsSync(file)) l.notice = readFileSync(file, 'utf8')
+    else issues.error('topic.yaml', `licence notice ${l.notice} not found`)
+  }
   const lang: Lang = { adapter: undefined, options: topic?.language?.options ?? {} }
   if (topic?.language) {
     lang.adapter = ADAPTERS[topic.language.adapter]
@@ -655,7 +660,7 @@ export async function buildContent(opts: BuildOptions): Promise<BuildResult> {
   const conceptList = load(Concepts, join(root, 'concepts.yaml'), issues, root) ?? []
   const concepts = new Set(conceptList.map((c) => c.id))
   if (concepts.size !== conceptList.length) issues.error('concepts.yaml', 'duplicate concept ids')
-  if (!course) return { issues, sections: [], stats }
+  if (!course || !topic) return { issues, sections: [], stats }
 
   const sections: CompiledSection[] = []
   /** Unit id to its directory, so a later error can be traced back to the unit. */
@@ -751,6 +756,9 @@ export async function buildContent(opts: BuildOptions): Promise<BuildResult> {
     sections.push({ ...srest, units })
   }
 
+  if (topic.courseComplete && !levelIds.has(topic.courseComplete.level))
+    issues.error('topic.yaml', `courseComplete.level "${topic.courseComplete.level}" isn't a level`)
+
   stats.snippets = snippets.length
   const { adapter } = lang
   if (opts.verify !== false && snippets.length && adapter) {
@@ -789,6 +797,7 @@ export async function buildContent(opts: BuildOptions): Promise<BuildResult> {
   const manifest: ContentManifest = {
     contentVersion: hash(bundles.map((b) => b.json).join('') + JSON.stringify(conceptList)),
     course,
+    topic,
     concepts: conceptList,
     attributions: attributionsOf(written),
     sections: bundles.map(({ s, json }) => ({ id: s.id, title: s.title, hash: hash(json), url: `section-${s.id}.json` })),
@@ -849,7 +858,7 @@ if (import.meta.main) {
     if (r.skippedUnits?.length) console.log(`partial: wrote bundles without ${r.skippedUnits.join(', ')}`)
     if (r.issues.errors.length) failed = true
     if (!write || !r.manifest) continue
-    topics.push({ id: r.manifest.course.id, title: r.manifest.course.title })
+    topics.push({ id: r.manifest.course.id, title: r.manifest.course.title, colour: r.manifest.topic.colour })
     // Only real topics own an ATTRIBUTIONS.md; test builds of other dirs must not write one.
     if (job.own && !r.issues.errors.length) writeFileSync(join(job.dir, 'ATTRIBUTIONS.md'), attributionsMarkdown(r.manifest.attributions))
     console.log(`wrote ${job.out}${job.own ? ` and ${name}/ATTRIBUTIONS.md` : ''} (content ${r.manifest.contentVersion})`)

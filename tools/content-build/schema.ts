@@ -363,7 +363,7 @@ export const Source = z
   })
   .strict()
 
-export const Colour = z.enum(['purple', 'teal', 'blue', 'rust', 'pink', 'orange'])
+export const Colour = z.enum(['purple', 'teal', 'blue', 'copper', 'pink', 'orange'])
 
 /** A path entry: `chest`, `practice`, or `{ level: file }` / `{ checkpoint: file }` / ... */
 export const PathEntry = z.union([
@@ -408,9 +408,39 @@ export const Course = z
   })
   .strict()
 
-/** Topic config (plans/04 §4); grows with branding and strings in Phase 3. */
+/** The Playground for a topic: `kind` picks the app's runner (app/src/services/code-runner.ts). */
+export const Runner = z
+  .object({
+    kind: z.enum(['rust-playground']),
+    /** Keys for the symbols a phone keyboard hides (plans/01 §4.4). `Tab` inserts four spaces. */
+    symbols: z.array(z.string()).min(1),
+    /** The program a new Playground starts with. */
+    starter: z.string().min(1),
+  })
+  .strict()
+
+/** Sentences that name the topic. `{title}` is replaced by the course title; the app has defaults for each. */
+export const TopicStrings = z
+  .object({
+    intro: z.string(),
+    experienceQuestion: z.string(),
+    experienceNew: z.string(),
+    experienceRelated: z.string(),
+    experienceSome: z.string(),
+    placementHint: z.string(),
+    /** Link text for a unit's `bookRef`. */
+    bookRef: z.string(),
+  })
+  .partial()
+  .strict()
+
+/** Topic config, `topics/<id>/topic.yaml` (plans/04 §4). Identity and sections stay in course.yaml. */
 export const Topic = z
   .object({
+    /** One line for app stores and a one-topic build's description. */
+    tagline: z.string().optional(),
+    /** Course badge and switcher colour. */
+    colour: Colour.default('purple'),
     /** Omit for non-code topics: then only unverified code and code-free exercise types are allowed. */
     language: z
       .object({
@@ -418,9 +448,21 @@ export const Topic = z
         adapter: Slug,
         /** Passed to the adapter, and part of the verification cache key (Rust: `edition`). */
         options: z.record(z.string(), z.unknown()).default({}),
+        /** Token rules in app/src/components/highlight.ts; defaults to the adapter id. */
+        highlighter: Slug.optional(),
+        /** Omit to hide the Playground for this topic. */
+        runner: Runner.optional(),
       })
       .strict()
       .optional(),
+    strings: TopicStrings.default({}),
+    /** The achievement for finishing the course. Omit for short or work-in-progress topics. */
+    courseComplete: z
+      .object({ id: Slug, title: z.string(), description: z.string(), level: z.string() })
+      .strict()
+      .optional(),
+    /** Third-party material, shown in Settings. `notice` is a text file in the topic directory, inlined at build. */
+    licences: z.array(z.object({ name: z.string(), summary: z.string(), notice: z.string() }).strict()).default([]),
   })
   .strict()
 
@@ -442,6 +484,8 @@ export type Unit = z.output<typeof Unit>
 export type Section = z.output<typeof Section>
 export type Course = z.output<typeof Course>
 export type Topic = z.output<typeof Topic>
+export type Colour = z.output<typeof Colour>
+export type TopicStrings = z.output<typeof TopicStrings>
 export type Concept = z.output<typeof Concept>
 export type PathEntry = z.output<typeof PathEntry>
 
@@ -491,6 +535,8 @@ export type Attribution = z.output<typeof Source> & { units: string[] }
 export interface ContentManifest {
   contentVersion: string
   course: Course
+  /** topic.yaml, with licence notices inlined as text. */
+  topic: Topic
   concepts: Concept[]
   /** Unit `sources:`, merged by url (plans/01 §13.3). */
   attributions: Attribution[]
@@ -501,4 +547,5 @@ export interface ContentManifest {
 export interface TopicEntry {
   id: string
   title: string
+  colour: Colour
 }

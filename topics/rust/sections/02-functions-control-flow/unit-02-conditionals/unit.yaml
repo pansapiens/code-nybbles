@@ -1,7 +1,7 @@
 id: functions-control-flow.conditionals
 title: Conditionals
 description: Choose what your program does with if, else and a first look at match.
-colour: rust
+colour: copper
 guidebook: guidebook.md
 bookRef: https://doc.rust-lang.org/book/ch03-05-control-flow.html
 sources:

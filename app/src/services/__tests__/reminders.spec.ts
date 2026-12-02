@@ -32,7 +32,7 @@ it('builds a daily calendar event at the reminder time, in local time', () => {
   expect(ics.endsWith('END:VCALENDAR\r\n')).toBe(true)
   expect(ics).toContain(`DTSTART:${day}T193000\r\n`)
   expect(ics).toContain('RRULE:FREQ=DAILY')
-  expect(ics).toContain('SUMMARY:Time for a Rust nybble')
+  expect(ics).toContain('SUMMARY:Time for a nybble')
   expect(ics).not.toMatch(/DTSTART:[^\r\n]*Z/)
   expect(() => dailyReminderIcs('7:30 pm')).toThrow(/HH:mm/)
 })

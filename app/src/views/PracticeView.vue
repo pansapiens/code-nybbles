@@ -24,7 +24,7 @@
       <DuoButton :disabled="!mistakeCount" @click="start('mistakes')">Start</DuoButton>
     </article>
 
-    <RouterLink class="link" :to="{ name: 'playground' }"><AppIcon name="book" /> Playground</RouterLink>
+    <RouterLink v-if="topic.runner" class="link" :to="{ name: 'playground' }"><AppIcon name="book" /> Playground</RouterLink>
 
     <section class="stack" aria-labelledby="code-reads">
       <h2 id="code-reads">Code Reads</h2>
@@ -53,9 +53,12 @@ import { loadCourse } from '@/content/loader'
 import { nodeStates, unitNodes } from '@/domain/path'
 import { dueConcepts, exercisePool, planPractice, type PracticeKind, reviewableMistakes } from '@/domain/practice'
 import { useProgressStore } from '@/stores/progress'
+import { useTopicStore } from '@/stores/topic'
 
 const router = useRouter()
 const game = useProgressStore()
+const topic = useTopicStore()
+void topic.load()
 const sections = shallowRef<CompiledSection[]>([])
 const error = ref<string>()
 

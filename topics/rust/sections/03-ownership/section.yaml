@@ -1,7 +1,7 @@
 id: ownership
 title: Ownership & Borrowing
 description: Build an accurate picture of who owns each value, when it moves, and how references let you borrow it.
-colour: rust
+colour: copper
 units:
   - unit-01-memory
   - unit-02-moves

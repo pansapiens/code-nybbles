@@ -3,6 +3,7 @@ import { computed, ref, shallowRef } from 'vue'
 import { commit, getProfile, loadProgress, updateProfile } from '@/db/repo'
 import type { Profile } from '@/db/schema'
 import { deviceTimezone } from '@/domain/dates'
+import { useTopicStore } from '@/stores/topic'
 import {
   type AnswerResult,
   buy,
@@ -62,7 +63,8 @@ export const useProgressStore = defineStore('progress', () => {
     if (ready.value) void reload()
   })
 
-  const ctx = (): Ctx => ({ now: Date.now(), tz: deviceTimezone(), dailyGoalXp: dailyGoal.value })
+  const topic = useTopicStore()
+  const ctx = (): Ctx => ({ now: Date.now(), tz: deviceTimezone(), dailyGoalXp: dailyGoal.value, courseAchievements: topic.achievements })
   async function save(events: DomainEvent[]) {
     epoch++
     try {
@@ -74,11 +76,13 @@ export const useProgressStore = defineStore('progress', () => {
   }
 
   async function finishLesson(r: LessonResult) {
+    await topic.load() // course achievements come from the topic config
     const out = completeLesson(state.value, r, ctx())
     await save(out.events)
     return out
   }
   async function finishPractice(kind: Parameters<typeof completePractice>[1], results: AnswerResult[], comboXp = 0) {
+    await topic.load()
     const out = completePractice(state.value, kind, results, ctx(), comboXp)
     await save(out.events)
     return out

@@ -1,6 +1,6 @@
 <template>
   <header class="top-hud">
-    <span class="course-badge" title="Rust course">Rust</span>
+    <span class="course-badge" :style="{ background: topic.colour }" :title="`${topic.title} course`">{{ topic.title }}</span>
     <div class="row chips">
       <HudChip
         kind="streak"
@@ -19,10 +19,13 @@ import { useRouter } from 'vue-router'
 import HudChip from './HudChip.vue'
 import { useProgressStore } from '@/stores/progress'
 import { useSettingsStore } from '@/stores/settings'
+import { useTopicStore } from '@/stores/topic'
 
 const router = useRouter()
 const progress = useProgressStore()
 const settings = useSettingsStore()
+const topic = useTopicStore()
+void topic.load()
 </script>
 
 <style scoped>
@@ -41,7 +44,6 @@ const settings = useSettingsStore()
 .course-badge {
   padding: var(--s-1) var(--s-3);
   border-radius: var(--radius-tile);
-  background: var(--c-rust);
   color: var(--c-on-primary);
   font-weight: 900;
 }

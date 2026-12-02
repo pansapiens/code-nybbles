@@ -4,7 +4,9 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { highlight } from './highlight'
+import { useTopicStore } from '@/stores/topic'
 
 const props = defineProps<{ line: string }>()
-const tokens = computed(() => highlight(props.line))
+const topic = useTopicStore()
+const tokens = computed(() => highlight(props.line, topic.highlighter))
 </script>

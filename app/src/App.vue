@@ -48,10 +48,12 @@ import { BACKUP_NUDGE_KEY, backupDue } from '@/db/repo'
 import { install, installEvent } from '@/services/install'
 import { syncReminders } from '@/services/reminders'
 import { useProgressStore } from '@/stores/progress'
+import { useTopicStore } from '@/stores/topic'
 
 const route = useRoute()
 const router = useRouter()
 const progress = useProgressStore()
+void useTopicStore().load() // topic wording, colours and highlighting (plans/04 §6.1)
 void progress.load()
 // registerType: 'prompt' -> never auto-reload; the user chooses when (plans/01 §5.3).
 // Native builds bundle the app, so there is no service worker or browser install prompt.

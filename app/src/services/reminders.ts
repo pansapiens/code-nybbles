@@ -39,7 +39,7 @@ export function planReminders(s: ReminderState): Reminder[] {
     if (i === 0 && s.doneToday) continue
     const date = addDays(s.today, i)
     const base = daysBetween('1970-01-01', date) * 2
-    out.push({ id: base, at: at(date, hh, mm), title: 'Time for a Rust nybble', body: 'One short lesson keeps you moving.' })
+    out.push({ id: base, at: at(date, hh, mm), title: 'Time for a nybble', body: 'One short lesson keeps you moving.' })
     if (i === 0 ? s.streak > 0 : s.doneToday) {
       out.push({ id: base + 1, at: at(date, RISK_HOUR, 0), title: 'Your streak is at risk', body: 'A quick lesson before midnight keeps it going.' })
     }

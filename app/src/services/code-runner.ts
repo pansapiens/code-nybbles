@@ -1,5 +1,6 @@
 /**
- * Runs Rust on the public Rust Playground (plans/01 §7, Tier 1). Never throws: failures resolve as results.
+ * Playground runners by topic.yaml `language.runner.kind` (plans/04 §6.3). One so far: Rust on the public Rust
+ * Playground (plans/01 §7, Tier 1). Never throws: failures resolve as results.
  * ponytail: just the remote tier. The planned SelfCheckRunner / WasmCompilerRunner interface waits for the
  * in-browser compiler (the spike said "not yet", plans/spikes/in-browser-compiler.md); add it when a second runner exists.
  */
@@ -32,7 +33,7 @@ export const parseErrorCodes = (stderr: string): string[] => [...new Set(stderr.
 
 const fail = (stderr: string, offline = false): RunResult => ({ ok: false, stdout: '', stderr, errorCodes: [], offline })
 
-export async function run(code: string, opts: { mode: 'run' | 'test' }): Promise<RunResult> {
+export async function run(code: string, opts: { mode: 'run' | 'test'; edition?: string }): Promise<RunResult> {
   if (!navigator.onLine) return fail("You're offline.", true)
   if (retryIn()) return fail('Too many runs. Wait a moment and try again.')
   inFlight = true
@@ -41,7 +42,7 @@ export async function run(code: string, opts: { mode: 'run' | 'test' }): Promise
     const res = await fetch(URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ channel: 'stable', mode: 'debug', edition: '2024', crateType: 'bin', tests: opts.mode === 'test', code, backtrace: false }),
+      body: JSON.stringify({ channel: 'stable', mode: 'debug', edition: opts.edition ?? '2024', crateType: 'bin', tests: opts.mode === 'test', code, backtrace: false }),
       signal: AbortSignal.timeout(TIMEOUT_MS),
     })
     if (!res.ok) return fail(`The Playground answered with an error (${res.status}).`)
@@ -54,4 +55,19 @@ export async function run(code: string, opts: { mode: 'run' | 'test' }): Promise
   } finally {
     inFlight = false
   }
+}
+
+/** What the Playground needs to know about a runner kind. */
+export interface RunnerKind {
+  /** Shown as "Runs on <host>". */
+  host: string
+  /** Offer a TEST button for this code. */
+  hasTests: (code: string) => boolean
+  /** Where the Playground kept its code before topics, read once as a fallback. */
+  legacyKey?: string
+  run: typeof run
+}
+
+export const RUNNERS: Record<string, RunnerKind> = {
+  'rust-playground': { host: 'play.rust-lang.org', hasTests: (code) => code.includes('#[test]'), legacyKey: 'playground-code', run },
 }

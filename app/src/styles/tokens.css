@@ -60,7 +60,6 @@
   --c-gold: #ffc233;
   --c-gold-ledge: #e0a000;
   --c-info: #3d8bfd;
-  --c-rust: #ce422b;
   --c-frozen: #3d8bfd;
   /* Game colours as text (>= 4.5:1); the bright values above are for icons. Pair with --icon (AppIcon). */
   --c-streak-text: light-dark(#ab6400, #ff9600);
@@ -70,7 +69,7 @@
   --c-section-purple: #7c4dff;
   --c-section-teal: #14a3a3;
   --c-section-blue: #3d8bfd;
-  --c-section-rust: #ce422b;
+  --c-section-copper: #ce422b;
   --c-section-pink: #e0559b;
   --c-section-orange: #f08a24;
 

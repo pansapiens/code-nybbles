@@ -1,7 +1,9 @@
 <template>
   <section class="view stack">
     <h1>Playground</h1>
-    <label for="editor" class="note">Rust code</label>
+    <p v-if="!runner" class="note">There's no Playground for {{ topic.title }}.</p>
+    <template v-else>
+    <label for="editor" class="note">{{ topic.title }} code</label>
     <textarea
       id="editor"
       ref="editor"
@@ -14,8 +16,8 @@
       @keydown.tab.prevent="insert('    ')"
     />
     <!-- mousedown.prevent keeps focus (and the soft keyboard) in the editor. -->
-    <div class="keys" role="toolbar" aria-label="Rust symbols">
-      <button v-for="k in KEYS" :key="k" type="button" class="key" @mousedown.prevent @click="insert(k === 'Tab' ? '    ' : k)">{{ k }}</button>
+    <div class="keys" role="toolbar" :aria-label="`${topic.title} symbols`">
+      <button v-for="k in runner.symbols" :key="k" type="button" class="key" @mousedown.prevent @click="insert(k === 'Tab' ? '    ' : k)">{{ k }}</button>
     </div>
     <div class="actions">
       <DuoButton block :disabled="!!blocked" @click="runCode('run')">{{ running ? 'Running...' : 'RUN' }}</DuoButton>
@@ -23,24 +25,30 @@
     </div>
     <p v-if="blocked" class="note" role="status">{{ blocked }}</p>
     <pre v-if="result" class="output" aria-label="Output" aria-live="polite"><template v-if="result.stdout">{{ result.stdout }}</template><span v-if="result.stderr" class="err">{{ result.stderr }}</span></pre>
-    <p class="note">Runs on play.rust-lang.org</p>
+    <p class="note">Runs on {{ kind!.host }}</p>
+    </template>
   </section>
 </template>
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import DuoButton from '@/components/DuoButton.vue'
-import { retryIn, run, type RunResult } from '@/services/code-runner'
+import { retryIn, RUNNERS, type RunResult } from '@/services/code-runner'
+import { useTopicStore } from '@/stores/topic'
 
-const KEY = 'playground-code'
-const DEFAULT = 'fn main() {\n    println!("Hello, Nybbles!");\n}\n'
-// plans/01 §4.4: the symbols a phone keyboard hides.
-const KEYS = ['Tab', '{', '}', '(', ')', '[', ']', '<', '>', ';', ':', '::', '&', '&mut ', "'", '"', '!', '?', '|', '=>', '->', '.', '_', '#']
-
-const code = ref(localStorage.getItem(KEY) ?? DEFAULT)
+const topic = useTopicStore()
+const runner = computed(() => topic.runner)
+const kind = computed(() => (runner.value ? RUNNERS[runner.value.kind] : undefined))
+// One saved program per topic (plans/04 §6.3).
+const key = computed(() => `playground-code:${topic.manifest?.course.id}`)
+const code = ref('')
 const editor = ref<HTMLTextAreaElement>()
-const hasTests = computed(() => code.value.includes('#[test]'))
-watch(code, (c) => localStorage.setItem(KEY, c))
+const hasTests = computed(() => !!kind.value?.hasTests(code.value))
+void topic.load().then(() => {
+  const legacy = kind.value?.legacyKey
+  code.value = localStorage.getItem(key.value) ?? (legacy && localStorage.getItem(legacy)) ?? runner.value?.starter ?? ''
+  watch(code, (c) => localStorage.setItem(key.value, c))
+})
 
 const running = ref(false)
 const result = ref<RunResult>()
@@ -59,7 +67,8 @@ const blocked = computed(() => {
 let timer: ReturnType<typeof setInterval> | undefined
 async function runCode(mode: 'run' | 'test') {
   running.value = true
-  result.value = await run(code.value, { mode })
+  const edition = topic.config?.language?.options.edition
+  result.value = await kind.value!.run(code.value, { mode, edition: typeof edition === 'string' ? edition : undefined })
   running.value = false
   wait.value = retryIn()
   clearInterval(timer)

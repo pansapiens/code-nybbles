@@ -394,7 +394,11 @@ also works. CI doesn't need either.
   `topics.json`; loader reads the active topic; `ATTRIBUTIONS.md` per topic
 - [x] Phase 2: language adapter (`tools/languages/rust/`), language-keyed `code`, `code.source` in the app;
   `topics/rust/topic.yaml` holds `language` (adapter + edition); `expectStderr`/`expectExitCode` added
-- [ ] Phase 3: `topic.yaml` and de-Rusting the app
+- [x] Phase 3: `topic.yaml` (tagline, colour, runner, strings, courseComplete, licences) emitted in the manifest;
+  `stores/topic.ts`; highlighter table (rust, bash); runner map; experience `new|related|some` (old values migrated
+  on read); guard test `src/__tests__/topic-neutral.spec.ts`. Deviations from 04: reminders and the global
+  streak/time-of-day achievements use generic wording (streak is shared across topics); runner hosts live in
+  `code-runner.ts` `RUNNERS`, not topic.yaml; palette colour `rust` renamed `copper`
 - [ ] Phase 4: per-course progress, backup v2, topic switcher
 - [ ] Phase 5: Brain Nybbles flavour, Bash adapter and `topics/bash/`
 

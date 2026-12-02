@@ -364,9 +364,7 @@ export interface Achievement {
 const lessonAt = (ev: DomainEvent, test: (hour: number) => boolean) =>
   ev.type === 'lesson_completed' && test(localHour(ev.ts, ev.tz))
 
-/** The last checkpoint of the beginner course (Section 5, plans/02); passing it earns "Rustacean Initiate". */
-export const BEGINNER_FINAL = 'collections.hashmap.checkpoint'
-
+/** Global achievements: they count across every course. Ids are stored in events, so never rename one. */
 export const ACHIEVEMENTS: Achievement[] = [
   { id: 'hello-world', title: 'Hello, World!', description: 'Finish your first lesson', gems: 25, earned: (p) => Object.keys(p.levels).length > 0 },
   { id: 'perfectionist', title: 'Perfectionist', description: 'Finish 10 lessons without a mistake', gems: 50, earned: (p) => p.perfectLessons >= 10 },
@@ -374,18 +372,24 @@ export const ACHIEVEMENTS: Achievement[] = [
   { id: 'streak-7', title: 'Week one', description: 'Reach a 7-day streak', gems: 50, earned: (p) => p.streak.longestStreak >= 7 },
   { id: 'streak-30', title: 'Habit', description: 'Reach a 30-day streak', gems: 100, earned: (p) => p.streak.longestStreak >= 30 },
   { id: 'streak-100', title: 'Centurion', description: 'Reach a 100-day streak', gems: 100, earned: (p) => p.streak.longestStreak >= 100 },
-  { id: 'streak-365', title: 'Year of Rust', description: 'Reach a 365-day streak', gems: 100, earned: (p) => p.streak.longestStreak >= 365 },
+  { id: 'streak-365', title: 'Year of practice', description: 'Reach a 365-day streak', gems: 100, earned: (p) => p.streak.longestStreak >= 365 },
   { id: 'night-owl', title: 'Night Owl', description: 'Finish a lesson after 10pm', gems: 25, earned: (_p, ev) => lessonAt(ev, (h) => h >= 22) },
-  { id: 'early-crab', title: 'Early Crab', description: 'Finish a lesson before 7am', gems: 25, earned: (_p, ev) => lessonAt(ev, (h) => h < 7) },
+  { id: 'early-crab', title: 'Early Bird', description: 'Finish a lesson before 7am', gems: 25, earned: (_p, ev) => lessonAt(ev, (h) => h < 7) },
   { id: 'xp-500', title: 'Five hundred', description: 'Earn 500 XP', gems: 50, earned: (p) => p.xp >= 500 },
-  {
-    id: 'rustacean-initiate',
-    title: 'Rustacean Initiate',
-    description: 'Pass the Section 5 checkpoint and finish the beginner course',
-    gems: 100,
-    earned: (p) => !!p.levels[BEGINNER_FINAL] && !p.levels[BEGINNER_FINAL].viaPlacement,
-  },
 ]
+
+/** A topic's `courseComplete` (plans/04 §6.4): earned by passing its final level, not by placing past it. */
+export interface CourseComplete {
+  id: string
+  title: string
+  description: string
+  level: string
+}
+export const courseAchievement = (c: CourseComplete): Achievement => ({
+  ...c,
+  gems: 100,
+  earned: (p) => !!p.levels[c.level] && !p.levels[c.level]!.viaPlacement,
+})
 
 // ---- Commands ----
 
@@ -393,6 +397,8 @@ export interface Ctx {
   now: number
   tz: string
   dailyGoalXp: number
+  /** Course achievements of the topic(s), from topic config, on top of the global ACHIEVEMENTS. */
+  courseAchievements?: Achievement[]
   /** Injected for tests; returns [0, 1). */
   random?: () => number
 }
@@ -416,8 +422,8 @@ function batch(p: Progress, ctx: Ctx) {
 
 const between = ([lo, hi]: readonly [number, number], random: () => number) => lo + Math.floor(random() * (hi - lo + 1))
 
-function unlockAchievements(b: ReturnType<typeof batch>, trigger: DomainEvent) {
-  for (const a of ACHIEVEMENTS) {
+function unlockAchievements(b: ReturnType<typeof batch>, trigger: DomainEvent, ctx: Ctx) {
+  for (const a of [...ACHIEVEMENTS, ...(ctx.courseAchievements ?? [])]) {
     if (b.state.achievements[a.id] || !a.earned(b.state, trigger)) continue
     b.push({ type: 'achievement_unlocked', payload: { id: a.id } })
     b.push({ type: 'gems_awarded', payload: { gems: a.gems, reason: 'achievement', ref: a.id } })
@@ -467,7 +473,7 @@ export function completeLesson(p: Progress, r: LessonResult, ctx: Ctx) {
   if (r.checkpoint && firstPass)
     b.push({ type: 'gems_awarded', payload: { gems: GEMS.checkpoint, reason: 'checkpoint', ref: r.levelId } })
   sessionRewards(b, notices, goalBefore, ctx, random)
-  unlockAchievements(b, ev)
+  unlockAchievements(b, ev, ctx)
   return { events: b.events, notices: b.notices, state: b.state, xp }
 }
 
@@ -477,7 +483,7 @@ export function completePractice(p: Progress, kind: 'smart' | 'mistakes' | 'unit
   const xp = XP.practice + comboXp
   const { ev, notices } = b.push({ type: 'practice_completed', payload: { kind, xp, results } })
   sessionRewards(b, notices, goalBefore, ctx, ctx.random ?? Math.random)
-  unlockAchievements(b, ev)
+  unlockAchievements(b, ev, ctx)
   return { events: b.events, notices: b.notices, state: b.state, xp }
 }
 

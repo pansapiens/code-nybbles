@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  BEGINNER_FINAL,
+  courseAchievement,
   buy,
   completeLesson,
   completePlacement,
@@ -32,7 +32,9 @@ const lesson = (over: Partial<LessonResult> = {}): LessonResult => ({
   durationMs: 60_000,
   ...over,
 })
-const ctx = (now: number, over: Partial<Ctx> = {}): Ctx => ({ now, tz: TZ, dailyGoalXp: 20, random: () => 0, ...over })
+const BEGINNER_FINAL = 'collections.hashmap.checkpoint'
+const FINISHED = courseAchievement({ id: 'rustacean-initiate', title: 'T', description: 'D', level: BEGINNER_FINAL })
+const ctx = (now: number, over: Partial<Ctx> = {}): Ctx => ({ now, tz: TZ, dailyGoalXp: 20, random: () => 0, courseAchievements: [FINISHED], ...over })
 
 /** Runs commands like the app does, keeping the log; returns both the live state and the log. */
 function session() {

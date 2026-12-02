@@ -9,12 +9,19 @@ export type ActivityEvent = DomainEvent & {
   syncedAt?: number
 }
 
+/** How much the learner knew at the start. Before plans/04 these were 'other-lang' and 'some-rust'. */
+export type Experience = 'new' | 'related' | 'some'
+const OLD_EXPERIENCE: Record<string, Experience> = { 'other-lang': 'related', 'some-rust': 'some' }
+export const migrateExperience = (e: string): Experience => OLD_EXPERIENCE[e] ?? (e as Experience)
+/** Every value a stored profile or backup may hold. */
+export const STORED_EXPERIENCE = ['new', 'related', 'some', 'other-lang', 'some-rust'] as const
+
 export interface Profile {
   id: 'me'
   createdAt: number
   deviceId: string
   displayName?: string
-  experience: 'new' | 'other-lang' | 'some-rust'
+  experience: Experience
   dailyGoalXp: DailyGoal
   reminderTime?: string // 'HH:mm'
   /** Set when the first-launch onboarding finishes (or is abandoned for the placement test). */

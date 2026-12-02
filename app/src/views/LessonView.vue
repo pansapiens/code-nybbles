@@ -117,6 +117,7 @@ import CelebrationScreen, { type Screen } from '@/components/CelebrationScreen.v
 import CodeCard from '@/components/CodeCard.vue'
 import { addDays } from '@/domain/dates'
 import { ACHIEVEMENTS, PRICES } from '@/domain/progress'
+import { useTopicStore } from '@/stores/topic'
 import { type Cue, feedback } from '@/services/feedback'
 import { useProgressStore } from '@/stores/progress'
 import { useSettingsStore } from '@/stores/settings'
@@ -127,6 +128,7 @@ import { useSettingsStore } from '@/stores/settings'
 const props = defineProps<{ levelId?: string; lessonId?: string; kind?: PracticeKind; unitId?: string; mode?: 'jump' | 'placement' }>()
 const router = useRouter()
 const game = useProgressStore()
+const topic = useTopicStore()
 const settings = useSettingsStore()
 const checkpoint = ref(false)
 /** Builds: `final` when this lesson completes the Build for the first time. */
@@ -344,7 +346,7 @@ function celebrations(out: Finished, sum: LessonSummary): Screen[] {
     }
     if (n.type === 'daily_goal_reached') list.push({ kind: 'goal', gems: n.gems })
     if (n.type === 'achievement') {
-      const a = ACHIEVEMENTS.find((x) => x.id === n.id)
+      const a = [...ACHIEVEMENTS, ...topic.achievements].find((x) => x.id === n.id)
       if (a) list.push({ kind: 'achievement', title: a.title, description: a.description, gems: a.gems })
     }
   }

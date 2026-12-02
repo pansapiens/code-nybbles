@@ -1,4 +1,34 @@
-# Topic config (plans/04 §4). Branding and UI strings come in Phase 3.
+# Topic config (plans/04 §4). Identity (id, title, mascot) and sections are in course.yaml.
+tagline: Learn Rust in bite-sized daily lessons.
+colour: copper
+
 language:
   adapter: rust
   options: { edition: '2024' }
+  runner:
+    kind: rust-playground
+    symbols: ['Tab', '{', '}', '(', ')', '[', ']', '<', '>', ';', ':', '::', '&', '&mut ', "'", '"', '!', '?', '|', '=>', '->', '.', '_', '#']
+    starter: |
+      fn main() {
+          println!("Hello, Nybbles!");
+      }
+
+strings:
+  intro: Learn Rust in small, friendly steps. A few quick questions first, then you will be writing code within a minute.
+  experienceNew: I am new to programming
+  experienceRelated: I know another language
+  bookRef: Read the Rust Book section
+
+courseComplete:
+  id: rustacean-initiate # the id earned achievements are stored under; keep it
+  title: Rustacean Initiate
+  description: Pass the Section 5 checkpoint and finish the beginner course
+  level: collections.hashmap.checkpoint
+
+licences:
+  - name: The Rust Project
+    summary: >-
+      Material drawn from The Rust Programming Language and the Rust standard library is copyright The Rust Project
+      Developers and used under the MIT licence, the MIT side of their MIT OR Apache-2.0 dual licence. Adapted units
+      are marked in the list below.
+    notice: licences/rust-mit.txt

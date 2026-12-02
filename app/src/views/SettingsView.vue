@@ -56,7 +56,7 @@
     </label>
     <fieldset class="stack">
       <legend>Placement test</legend>
-      <p class="hint">Already know some Rust? Answer a few questions to skip ahead. It never removes progress you have made.</p>
+      <p class="hint">{{ topic.text('placementHint') }} It never removes progress you have made.</p>
       <div><DuoButton variant="secondary" @click="router.push('/placement')">Take the placement test</DuoButton></div>
     </fieldset>
     <fieldset class="stack">
@@ -112,15 +112,13 @@
         and course code is MIT or Apache-2.0.
         <a href="https://github.com/pansapiens/code-nybbles">Source</a>.
       </p>
-      <p>
-        Material drawn from The Rust Programming Language and the Rust standard library is copyright The Rust Project
-        Developers and used under the MIT licence, the MIT side of their MIT OR Apache-2.0 dual licence. Adapted units
-        are marked in the list below.
-      </p>
-      <details>
-        <summary>MIT notice (The Rust Project)</summary>
-        <pre class="licence">{{ rustMit }}</pre>
-      </details>
+      <template v-for="l in manifest?.topic.licences" :key="l.name">
+        <p>{{ l.summary }}</p>
+        <details>
+          <summary>Notice ({{ l.name }})</summary>
+          <pre class="licence">{{ l.notice }}</pre>
+        </details>
+      </template>
       <details>
         <summary>MIT licence (Code Nybbles)</summary>
         <pre class="licence">{{ mit }}</pre>
@@ -157,30 +155,13 @@ import { dailyReminderIcs } from '@/services/calendar'
 import { DAILY_GOALS } from '@/domain/progress'
 import { useProgressStore } from '@/stores/progress'
 import { useSettingsStore, type Theme } from '@/stores/settings'
-
-const rustMit = `Copyright (c) 2010 The Rust Project Developers
-
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
-
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
-
-THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.`
+import { useTopicStore } from '@/stores/topic'
 
 const router = useRouter()
 const THEMES: Theme[] = ['system', 'light', 'dark']
 const settings = useSettingsStore()
+const topic = useTopicStore()
+void topic.load()
 const manifest = ref<ContentManifest>()
 onMounted(async () => (manifest.value = await loadManifest().catch(() => undefined)))
 

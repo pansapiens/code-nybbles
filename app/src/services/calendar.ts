@@ -17,7 +17,7 @@ export function dailyReminderIcs(time: string, now = new Date()): string {
     `DTSTAMP:${stamp}`,
     `DTSTART:${start}`,
     'RRULE:FREQ=DAILY',
-    'SUMMARY:Time for a Rust nybble',
+    'SUMMARY:Time for a nybble',
     'DESCRIPTION:One short lesson keeps you moving.',
     'END:VEVENT',
     'END:VCALENDAR',

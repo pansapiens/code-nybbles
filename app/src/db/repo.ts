@@ -5,14 +5,14 @@
 import { z } from 'zod'
 import { uuidv7 } from '@/domain/ids'
 import { apply, DAILY_GOALS, type DomainEvent, fold, type Progress } from '@/domain/progress'
-import { type ActivityEvent, type CodeNybblesDB, db as defaultDb, type Profile } from './schema'
+import { type ActivityEvent, type CodeNybblesDB, db as defaultDb, migrateExperience, type Profile, STORED_EXPERIENCE } from './schema'
 import { loggedErrors } from '@/services/error-log'
 
 export const DERIVED_VERSION = 3
 
 export async function getProfile(db: CodeNybblesDB = defaultDb): Promise<Profile> {
   const existing = await db.profile.get('me')
-  if (existing) return existing
+  if (existing) return { ...existing, experience: migrateExperience(existing.experience) }
   const profile: Profile = {
     id: 'me',
     createdAt: Date.now(),
@@ -82,7 +82,7 @@ const BackupSchema = z.object({
       createdAt: z.number(),
       deviceId: z.string(),
       displayName: z.string().optional(),
-      experience: z.enum(['new', 'other-lang', 'some-rust']),
+      experience: z.enum(STORED_EXPERIENCE).transform(migrateExperience),
       dailyGoalXp: z.union(DAILY_GOALS.map((g) => z.literal(g))),
       reminderTime: z.string().optional(),
       onboardedAt: z.number().optional(),

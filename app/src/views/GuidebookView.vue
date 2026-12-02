@@ -6,7 +6,7 @@
       <p class="eyebrow">Guidebook</p>
       <!-- eslint-disable-next-line vue/no-v-html -- build-rendered, html:false Markdown -->
       <div class="md guide" v-html="unit.guidebook" />
-      <a v-if="unit.bookRef" :href="unit.bookRef" rel="noopener">Read the Rust Book section</a>
+      <a v-if="unit.bookRef" :href="unit.bookRef" rel="noopener">{{ topic.text('bookRef') }}</a>
     </template>
   </article>
 </template>
@@ -16,10 +16,13 @@ import type { CompiledUnit } from '@code-nybbles/content-build/schema'
 import { onMounted, ref, shallowRef } from 'vue'
 import { RouterLink } from 'vue-router'
 import { loadCourse } from '@/content/loader'
+import { useTopicStore } from '@/stores/topic'
 
 const props = defineProps<{ unitId: string }>()
 const unit = shallowRef<CompiledUnit>()
 const loaded = ref(false)
+const topic = useTopicStore()
+void topic.load()
 
 onMounted(async () => {
   const { sections } = await loadCourse()
