@@ -14,7 +14,7 @@ Requires Node 24 and pnpm 10. Rust stable is needed for content verification (fr
 
 ```sh
 pnpm install
-pnpm content:build       # validate content/, verify every snippet with rustc, write app/public/content/
+pnpm content:build       # validate topics/<id>/, verify every snippet, write app/public/content/<id>/
 pnpm dev                 # dev server at http://localhost:5173/code-nybbles/
 pnpm test                # unit tests (all workspace packages)
 pnpm type-check
@@ -64,9 +64,9 @@ A tag such as `v0.1` runs the same build in CI and attaches `code-nybbles-v0.1.a
 | `app/src/db/` | Dexie (IndexedDB) schema |
 | `tools/content-build/` | Content zod schema (shared with the app), validation, cross-checks, JSON bundles, snippet verification |
 | `tools/rust-verify/` | Pinned Rust toolchain and the verification cache |
-| `content/` | Course content (YAML + Markdown) |
+| `topics/<id>/` | One topic's course content (YAML + Markdown), licence and attributions (plans/04) |
 
 ## Licence
 
 App code, tools and Rust code snippets: MIT OR Apache-2.0 ([`LICENSE-MIT`](LICENSE-MIT),
-[`LICENSE-APACHE`](LICENSE-APACHE)). Lesson content: CC BY-SA 4.0 ([`content/LICENSE`](content/LICENSE)).
+[`LICENSE-APACHE`](LICENSE-APACHE)). Lesson content: CC BY-SA 4.0 ([`topics/rust/LICENSE`](topics/rust/LICENSE)).

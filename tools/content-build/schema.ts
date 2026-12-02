@@ -448,3 +448,9 @@ export interface ContentManifest {
   attributions: Attribution[]
   sections: { id: string; title: string; hash: string; url: string }[]
 }
+
+/** One entry of `topics.json`, the index of the topics in a build (plans/04 §3.1). */
+export interface TopicEntry {
+  id: string
+  title: string
+}

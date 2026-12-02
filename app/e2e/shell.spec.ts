@@ -59,7 +59,7 @@ test('lesson player: answer, feedback, quit', async ({ page }) => {
 })
 
 test('a perfect first lesson awards XP, extends the streak and shows a combo', async ({ page }) => {
-  const section = await (await page.request.get('content/section-first-steps.json')).json()
+  const section = await (await page.request.get('content/rust/section-first-steps.json')).json()
   const unit = section.units[0]
   const lesson = unit.levels[unit.path[0].level ?? unit.path[0].levelId].lessons[0]
   await onboard(page)
@@ -139,7 +139,7 @@ test('a hint is offered and keeps the answer from being perfect', async ({ page 
 
 test('a wrong answer lands in Mistakes review', async ({ page }) => {
   // Drives lesson 1 of the first level from its content: the first graded exercise is answered wrongly, the rest correctly.
-  const section = await (await page.request.get('content/section-first-steps.json')).json()
+  const section = await (await page.request.get('content/rust/section-first-steps.json')).json()
   const unit = section.units[0]
   const lesson = unit.levels[unit.path[0].level ?? unit.path[0].levelId].lessons[0]
   await onboard(page)
@@ -171,7 +171,7 @@ test('a wrong answer lands in Mistakes review', async ({ page }) => {
 })
 
 test('a Code Read mistake comes back with its program', async ({ page }) => {
-  const section = await (await page.request.get('content/section-first-steps.json')).json()
+  const section = await (await page.request.get('content/rust/section-first-steps.json')).json()
   const unit = section.units[0]
   const node = unit.path.find((p: { kind: string }) => p.kind === 'code-read')
   const level = unit.levels[node.levelId]
@@ -220,14 +220,14 @@ test.describe('placement test', () => {
   test('passing Section 1 and failing Section 2 places you at Unit 2.1', async ({ page }) => {
     // Each section's checkpoint is replaced by plain multiple-choice questions, so the test can answer right or wrong by position.
     const mcq = (id: string) => ({ type: 'mcq', id, prompt: 'Pick one', options: [{ id: 'a', code: 'right' }, { id: 'b', code: 'wrong' }], answer: 'a' })
-    await page.route('**/content/section-*.json', async (route) => {
+    await page.route('**/content/rust/section-*.json', async (route) => {
       const section = await (await route.fetch()).json()
       const last = section.units.findLast((u: { path: { kind: string }[] }) => u.path.some((p) => p.kind === 'checkpoint'))
       const level = last.levels[last.path.find((p: { kind: string }) => p.kind === 'checkpoint').levelId]
       level.lessons[0].exercises = ['q1', 'q2', 'q3', 'q4'].map(mcq)
       await route.fulfill({ json: section })
     })
-    const unit21 = (await (await page.request.get('content/section-functions-control-flow.json')).json()).units[0]
+    const unit21 = (await (await page.request.get('content/rust/section-functions-control-flow.json')).json()).units[0]
 
     await onboard(page)
     await page.goto('./placement')
@@ -257,7 +257,7 @@ test.describe('jump ahead from a locked checkpoint', () => {
       ],
       answer: 'a',
     })
-    await page.route('**/content/section-*.json', async (route) => {
+    await page.route('**/content/rust/section-*.json', async (route) => {
       const section = await (await route.fetch()).json()
       if (section.id === 'first-steps') {
         const unit = section.units[0]

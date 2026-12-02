@@ -1,7 +1,8 @@
-import type { CompiledSection, ContentManifest } from '@code-nybbles/content-build/schema'
+import type { CompiledSection, ContentManifest, TopicEntry } from '@code-nybbles/content-build/schema'
 
 // Bundles are produced by tools/content-build from our own repo and served same-origin, so they
 // are trusted as-is (no runtime zod pass). The SW precaches them for offline use (plans/03 §6).
+// Each topic's files live under content/<topic>/, listed by content/topics.json (plans/04 §3.1).
 const url = (file: string) => `${import.meta.env.BASE_URL}content/${file}`
 
 async function getJson<T>(file: string): Promise<T> {
@@ -10,14 +11,27 @@ async function getJson<T>(file: string): Promise<T> {
   return (await r.json()) as T
 }
 
-export const loadManifest = () => getJson<ContentManifest>('manifest.json')
+let topics: Promise<TopicEntry[]> | undefined
+export const loadTopics = () => (topics ??= getJson<TopicEntry[]>('topics.json'))
+
+/** The topic the learner is on. Only one topic is built for now, so it is the first. */
+export const activeTopicId = async () => (await loadTopics())[0]!.id
+
+const manifests = new Map<string, Promise<ContentManifest>>()
+export async function loadManifest(topicId?: string): Promise<ContentManifest> {
+  const id = topicId ?? (await activeTopicId())
+  let p = manifests.get(id)
+  if (!p) manifests.set(id, (p = getJson<ContentManifest>(`${id}/manifest.json`)))
+  return p
+}
 
 const sections = new Map<string, Promise<CompiledSection>>()
 export function loadSection(m: ContentManifest, sectionId: string): Promise<CompiledSection> {
   const entry = m.sections.find((s) => s.id === sectionId)
   if (!entry) return Promise.reject(new Error(`content: unknown section ${sectionId}`))
-  let p = sections.get(entry.hash)
-  if (!p) sections.set(entry.hash, (p = getJson<CompiledSection>(entry.url)))
+  const key = `${m.course.id}/${entry.hash}`
+  let p = sections.get(key)
+  if (!p) sections.set(key, (p = getJson<CompiledSection>(`${m.course.id}/${entry.url}`)))
   return p
 }
 

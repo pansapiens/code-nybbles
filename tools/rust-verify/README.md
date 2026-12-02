@@ -1,6 +1,6 @@
 # rust-verify
 
-Verification of every Rust snippet in `content/` against a pinned `rustc` (see `rust-toolchain.toml`).
+Verification of every Rust snippet in `topics/rust/` against a pinned `rustc` (see `rust-toolchain.toml`).
 The driver lives in [`../content-build/verify.ts`](../content-build/verify.ts) and runs `rustc` from
 inside this directory so rustup picks up the pinned toolchain.
 

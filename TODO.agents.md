@@ -26,7 +26,7 @@ tools/content-build/
   verify.ts                         # rust-verify driver: rustc per snippet, cached outcomes
   build.test.ts                     # node:test fixtures that must pass/fail
 tools/rust-verify/                  # rust-toolchain.toml pin (1.98.1), cases/ and .cache/ (gitignored)
-content/                            # authored course content (03 §2)
+topics/<id>/                        # one topic's authored content (03 §2, 04 §3)
 ```
 
 Commands (from repo root): `pnpm content:build`, `pnpm dev`, `pnpm build`, `pnpm test`, `pnpm type-check`;
@@ -387,6 +387,15 @@ also works. CI doesn't need either.
     ahead, rescheduled on every state change; permission asked after the first XP. Settings can change or clear the time
   - [ ] (new) Not run on an emulator or phone yet: reminders, haptics and the CSP inside the WebView are untested
   - [ ] (new) Release signing, app icon and splash (Capacitor defaults for now)
+
+## Multi-topic: Brain Nybbles (04)
+
+- [x] Phase 1: `content/` moved to `topics/rust/`; `content-build --topic <id>` writes `app/public/content/<id>/` and
+  `topics.json`; loader reads the active topic; `ATTRIBUTIONS.md` per topic
+- [ ] Phase 2: language adapter (`tools/languages/rust/`), language-keyed `code`, `code.source` in the app
+- [ ] Phase 3: `topic.yaml` and de-Rusting the app
+- [ ] Phase 4: per-course progress, backup v2, topic switcher
+- [ ] Phase 5: Brain Nybbles flavour, Bash adapter and `topics/bash/`
 
 ## Mascot (separate design task, 01 §4.6)
 

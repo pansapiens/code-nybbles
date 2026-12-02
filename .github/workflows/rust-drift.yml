@@ -28,7 +28,7 @@ jobs:
       - uses: actions/cache@v6
         with:
           path: tools/rust-verify/.cache
-          key: rust-verify-stable-${{ hashFiles('content/**', 'tools/content-build/**') }}
+          key: rust-verify-stable-${{ hashFiles('topics/**', 'tools/content-build/**') }}
           restore-keys: rust-verify-stable-
       - name: Verify against latest stable
         env:
