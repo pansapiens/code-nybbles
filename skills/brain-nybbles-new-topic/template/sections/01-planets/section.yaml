@@ -1,0 +1,6 @@
+id: planets
+title: Our Planets
+description: Meet the planets of the Solar System, starting with the four closest to the Sun.
+colour: blue
+units:
+  - unit-01-inner-planets

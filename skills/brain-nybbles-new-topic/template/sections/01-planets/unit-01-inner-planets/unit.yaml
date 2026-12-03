@@ -1,0 +1,17 @@
+id: planets.inner
+title: The inner planets
+description: Mercury, Venus, Earth and Mars, the four small rocky worlds nearest the Sun.
+colour: blue
+guidebook: guidebook.md
+bookRef: https://science.nasa.gov/solar-system/planets/
+# sources: list third-party material you adapted (licence must be on the allow-list), for example
+#  - name: Some openly licensed textbook, ch. 2
+#    url: https://example.org/book/ch2
+#    licence: CC-BY-4.0
+#    adapted: true
+#    changes: Facts rewritten as exercises
+path:
+  - level: level-01-rocky-worlds
+  - chest
+  - practice
+  - checkpoint: checkpoint-inner-planets

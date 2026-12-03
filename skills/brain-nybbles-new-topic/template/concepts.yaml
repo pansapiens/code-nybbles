@@ -1,0 +1,7 @@
+# Concept ID registry. Every `concepts:` entry in content must exist here.
+# Section 1, Unit 1.1: The inner planets
+- { id: planets.order, title: "The order of the planets from the Sun" }
+- { id: planets.rocky, title: "The four inner planets are small and rocky", prerequisites: [planets.order] }
+- { id: planet.mercury, title: "Mercury: smallest and closest to the Sun", prerequisites: [planets.rocky] }
+- { id: planet.venus, title: "Venus: the hottest planet, under thick clouds", prerequisites: [planets.rocky] }
+- { id: planet.mars, title: "Mars: the red planet, with two small moons", prerequisites: [planets.rocky] }

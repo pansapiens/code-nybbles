@@ -1,0 +1,12 @@
+# Topic config (docs/authoring/new-topic.md). Identity (id, title, mascot) and section order are in course.yaml.
+tagline: Learn about the Solar System in bite-sized daily lessons.
+colour: blue # purple | teal | blue | copper | pink | orange
+
+# No `language:` block: this is a non-code topic. Code-only exercise types (compiles, spot-bug,
+# decode-error, predict-output), Code Reads and Builds are rejected, and any `code:` must be `verify: none`.
+
+strings: # each key is optional; the app has a generic default with {title} replaced by the course title
+  intro: Learn about the Solar System in small, friendly steps. A few quick questions first, then your first lesson.
+  experienceNew: I am new to astronomy
+  bookRef: Read more on NASA Science
+# No courseComplete: omit it until the course is finished.

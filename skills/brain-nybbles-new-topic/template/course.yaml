@@ -1,0 +1,5 @@
+id: planets
+title: Planets
+mascot: comet # free-form slug, not shown by the app yet
+sections:
+  - 01-planets

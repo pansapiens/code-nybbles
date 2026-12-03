@@ -8,6 +8,8 @@ Hosted at <https://pansapiens.github.io/code-nybbles/>. Not an official Rust pro
 
 - Design and roadmap: [`plans/`](plans/)
 - Implementation progress: [`TODO.agents.md`](TODO.agents.md)
+- Writing course content: [`docs/`](docs/) (`mkdocs serve` to browse), and the agent skill in
+  [`skills/brain-nybbles-new-topic/`](skills/brain-nybbles-new-topic/)
 
 ## Development
 

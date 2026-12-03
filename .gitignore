@@ -11,3 +11,4 @@ app/public/content/
 .DS_Store
 *.local
 tools/languages/*/.cache/
+site/

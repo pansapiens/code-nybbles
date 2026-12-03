@@ -1,0 +1,93 @@
+id: planets.inner.rocky-worlds
+title: Rocky worlds
+icon: star # free-form slug, not shown by the app yet
+concepts: [planets.order, planets.rocky, planet.mercury, planet.venus, planet.mars]
+lessons:
+  - id: l1
+    exercises:
+      - type: concept
+        id: concept-inner-four
+        title: The four rocky planets
+        markdown: |
+          The planets closest to the Sun are, in order, **Mercury, Venus, Earth and Mars**.
+
+          They are small and made of rock and metal, so they are called the **rocky planets**.
+        concepts: [planets.order, planets.rocky]
+
+      - type: mcq
+        id: mcq-closest
+        prompt: Which planet is closest to the Sun?
+        options:
+          - { id: a, text: Mercury }
+          - { id: b, text: Venus, why: "Venus is second. It is the hottest, which makes it easy to mix up with the closest." }
+          - { id: c, text: Mars, why: "Mars is the fourth rocky planet, further out than Earth." }
+        answer: a
+        explanation: "Mercury comes first, then Venus, Earth and Mars."
+        concepts: [planets.order]
+
+      - type: parsons
+        id: parsons-order
+        prompt: Put the rocky planets in order, starting nearest the Sun
+        lines:
+          - { id: p1, text: Mercury }
+          - { id: p2, text: Venus }
+          - { id: p3, text: Earth }
+          - { id: p4, text: Mars }
+        distractors:
+          - { id: d1, text: Jupiter }
+        answer: [p1, p2, p3, p4]
+        explanation: "Mercury, Venus, Earth, Mars. Jupiter is the first of the giant planets, beyond Mars."
+        concepts: [planets.order]
+
+      - type: concept
+        id: concept-venus-heat
+        title: Hotter than Mercury
+        markdown: |
+          **Venus is the hottest planet**, even though Mercury is closer to the Sun.
+          Its thick clouds of carbon dioxide trap heat, like a greenhouse.
+        concepts: [planet.venus]
+
+      - type: true-false
+        id: tf-mercury-hottest
+        prompt: Mercury is the hottest planet because it is closest to the Sun.
+        answer: false
+        explanation: "Venus is hotter. Its thick atmosphere traps heat; Mercury has almost no atmosphere to hold it."
+        concepts: [planet.mercury, planet.venus]
+
+      - type: fill-tokens
+        id: fill-mars-moons
+        prompt: Fill the blanks
+        code:
+          text: |
+            Mars looks ___1___ because
+            of iron oxide in its dust.
+            It has ___2___ small moons,
+            Phobos and Deimos.
+          verify: none
+          verifyReason: Plain text, not code
+        blanks:
+          "1": { answer: [red] }
+          "2": { answer: [two] }
+        bank: [red, blue, two, one, four]
+        explanation: "Iron oxide is rust, which gives Mars its red colour. Its two moons are Phobos and Deimos."
+        concepts: [planet.mars]
+
+      - type: mcq
+        id: mcq-rocky-why
+        prompt: Why are the inner planets called the rocky planets?
+        options:
+          - { id: a, text: "They are made mostly of rock and metal." }
+          - { id: b, text: "Their surfaces are covered in loose rocks.", why: "It is about what the whole planet is made of, not its surface." }
+          - { id: c, text: "They are the oldest planets.", why: "All the planets formed at about the same time." }
+        answer: a
+        explanation: "The inner planets are solid rock and metal. The giant planets further out are mostly gas or ice."
+        concepts: [planets.rocky]
+
+      - type: match-pairs
+        id: pairs-planets
+        pairs:
+          - [Mercury, smallest planet]
+          - [Venus, hottest planet]
+          - [Earth, liquid water on the surface]
+          - [Mars, two small moons]
+        concepts: [planet.mercury, planet.venus, planet.mars]

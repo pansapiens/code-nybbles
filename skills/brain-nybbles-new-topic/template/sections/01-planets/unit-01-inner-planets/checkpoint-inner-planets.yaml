@@ -1,0 +1,96 @@
+id: planets.inner.checkpoint
+title: "Checkpoint: The inner planets"
+icon: trophy
+concepts: []
+reviewConcepts: [planets.order, planets.rocky, planet.mercury, planet.venus, planet.mars]
+lessons:
+  - id: l1
+    exercises:
+      - type: mcq
+        id: mcq-third
+        prompt: Which planet is third from the Sun?
+        options:
+          - { id: a, text: Earth }
+          - { id: b, text: Mars, why: "Mars is fourth, just beyond Earth." }
+          - { id: c, text: Venus, why: "Venus is second, between Mercury and Earth." }
+        answer: a
+        explanation: "Mercury, Venus, then Earth."
+        difficulty: 1
+        concepts: [planets.order]
+
+      - type: true-false
+        id: tf-mars-no-moons
+        prompt: Mars has no moons.
+        answer: false
+        explanation: "Mars has two small moons, Phobos and Deimos. Mercury and Venus are the rocky planets with none."
+        difficulty: 2
+        concepts: [planet.mars]
+
+      - type: mcq
+        id: mcq-venus-why-hot
+        prompt: Why is Venus hotter than Mercury?
+        options:
+          - { id: a, text: "Its thick clouds trap heat." }
+          - { id: b, text: "It is closer to the Sun.", why: "Mercury is closer. Venus is hotter because of its atmosphere." }
+          - { id: c, text: "It has active volcanoes everywhere.", why: "The heat comes from sunlight trapped by its carbon dioxide clouds." }
+        answer: a
+        explanation: "Venus's carbon dioxide atmosphere traps heat, like a greenhouse."
+        difficulty: 3
+        concepts: [planet.venus]
+
+      - type: parsons
+        id: parsons-reverse
+        prompt: Put the rocky planets in order, starting furthest from the Sun
+        lines:
+          - { id: p1, text: Mars }
+          - { id: p2, text: Earth }
+          - { id: p3, text: Venus }
+          - { id: p4, text: Mercury }
+        answer: [p1, p2, p3, p4]
+        explanation: "Reversed: Mars, Earth, Venus, Mercury."
+        difficulty: 2
+        concepts: [planets.order]
+
+      - type: true-false
+        id: tf-all-rocky
+        prompt: All four inner planets are made mostly of rock and metal.
+        answer: true
+        explanation: "That is why they are called the rocky planets."
+        difficulty: 1
+        concepts: [planets.rocky]
+
+      - type: fill-tokens
+        id: fill-smallest
+        prompt: Fill the blank
+        code:
+          text: |
+            ___1___ is the smallest planet.
+          verify: none
+          verifyReason: Plain text, not code
+        blanks:
+          "1": { answer: [Mercury] }
+        bank: [Mercury, Mars, Venus]
+        explanation: "Mercury is the smallest planet, a little bigger than Earth's Moon."
+        difficulty: 2
+        concepts: [planet.mercury]
+
+      - type: mcq
+        id: mcq-red
+        prompt: What makes Mars look red?
+        options:
+          - { id: a, text: "Iron oxide (rust) in its dust" }
+          - { id: b, text: "Heat from its surface", why: "Mars is colder than Earth. Its colour comes from rusty dust." }
+          - { id: c, text: "Light from its two moons", why: "Moons reflect sunlight but don't colour the planet." }
+        answer: a
+        explanation: "The dust on Mars is rich in iron oxide, the same compound as rust."
+        difficulty: 2
+        concepts: [planet.mars]
+
+      - type: match-pairs
+        id: pairs-checkpoint
+        pairs:
+          - [Mercury, "1st from the Sun"]
+          - [Venus, "2nd from the Sun"]
+          - [Earth, "3rd from the Sun"]
+          - [Mars, "4th from the Sun"]
+        concepts: [planets.order]
