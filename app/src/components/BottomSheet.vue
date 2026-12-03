@@ -22,6 +22,8 @@ const open = defineModel<boolean>('open', { default: false })
 .sheet-overlay {
   position: fixed;
   inset: 0;
+  /* Above the tab bar (10) and toasts (20), so the sheet covers the bar instead of sliding under it. */
+  z-index: 30;
   background: var(--c-scrim);
 }
 .sheet {
@@ -29,6 +31,7 @@ const open = defineModel<boolean>('open', { default: false })
   left: 0;
   right: 0;
   bottom: 0;
+  z-index: 30;
   max-width: var(--path-max);
   margin: 0 auto;
   max-height: 85dvh;
